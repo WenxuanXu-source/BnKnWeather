@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "generatedAt": null,
+  "method": "editorial-prior",
+  "verified": false,
+  "sampleCount": 0,
+  "description": "Conservative priors awaiting verification against archived forecasts and reanalysis. Browser-local verification is applied automatically when a user returns.",
+  "reliabilities": {},
+  "horizonReliabilities": {},
+  "details": {}
+}

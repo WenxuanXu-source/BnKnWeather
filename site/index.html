@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-default-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0c">
+  <meta name="description" content="Current weather and a 16-day consensus forecast from international meteorological agencies. Compare every source or explore Wenxuan Xu Weather's weighted analysis.">
+  <meta property="og:title" content="Wenxuan Xu Weather">
+  <meta property="og:description" content="Many forecasts. One clearer view of the weather.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://weather.wenxuanxu.uk/">
+  <link rel="canonical" href="https://weather.wenxuanxu.uk/">
+  <link rel="icon" href="favicon/favicon.ico" sizes="any">
+  <link rel="icon" href="favicon/favicon-32x32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="favicon/apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="site.webmanifest">
+  <title>Wenxuan Xu Weather — A clearer forecast</title>
+  <script>
+    try {
+      const theme = localStorage.getItem('wx-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.dataset.theme = theme;
+    } catch (_) {}
+  </script>
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebApplication","name":"Wenxuan Xu Weather","url":"https://weather.wenxuanxu.uk/","applicationCategory":"WeatherApplication","operatingSystem":"Any","inLanguage":"en","description":"Current weather and a 16-day multi-source weather forecast with transparent consensus analysis."}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to forecast</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./" aria-label="Wenxuan Xu Weather home">
+        <img class="brand-icon" src="favicon/apple-touch-icon.png" alt="" width="46" height="46">
+        <span class="brand-text">
+          <span class="brand-name">Wenxuan Xu Weather</span>
+          <span class="brand-sub">weather.wenxuanxu.uk</span>
+        </span>
+      </a>
+      <nav class="main-nav" aria-label="Primary">
+        <a href="#forecast" aria-current="page">Forecast</a>
+        <a href="#methodology">Sources &amp; method</a>
+        <a href="https://www.wenxuanxu.uk/" target="_blank" rel="noopener noreferrer">Main site <span aria-hidden="true">↗</span></a>
+      </nav>
+      <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme"></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="search-section" aria-labelledby="search-title">
+      <div class="section-kicker" id="search-title"><span class="status-dot"></span> Live weather, considered</div>
+      <h1>Many forecasts.<br><em>One clearer view.</em></h1>
+      <p class="intro">Current conditions and up to 16 days ahead, drawn from weather agencies around the world.</p>
+      <form class="search-form" id="search-form" role="search" autocomplete="off">
+        <label class="sr-only" for="place-search">Search for a city or place</label>
+        <span class="search-leading" id="search-icon"></span>
+        <input id="place-search" name="place" type="search" placeholder="Search any city or place…" aria-controls="search-results" aria-expanded="false" autocomplete="off" spellcheck="false">
+        <button class="locate-button" id="locate-button" type="button" title="Use my current location" aria-label="Use my current location"></button>
+        <button class="search-submit" type="submit">Search <span aria-hidden="true">↵</span></button>
+        <div class="search-results" id="search-results" role="listbox" hidden></div>
+      </form>
+      <div class="search-meta">
+        <span>English-language place search, worldwide</span>
+        <span class="privacy-note">Your location is used only to request weather data.</span>
+      </div>
+    </section>
+
+    <div id="notice" class="notice" role="status" hidden></div>
+
+    <section id="loading" class="loading-state" aria-live="polite">
+      <div class="loading-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p id="loading-text">Finding your location…</p>
+      <span id="loading-detail">Consulting international weather agencies</span>
+    </section>
+
+    <section id="dashboard" class="dashboard" aria-label="Weather dashboard" hidden>
+      <div class="location-bar">
+        <div>
+          <div class="eyebrow" id="location-country">Current weather</div>
+          <h2 id="location-name">—</h2>
+          <p id="location-detail"></p>
+        </div>
+        <div class="location-actions">
+          <div class="updated"><span class="status-dot"></span><span id="updated-time">Updating…</span></div>
+          <div class="unit-switch" role="group" aria-label="Temperature unit">
+            <button type="button" data-unit="C" aria-pressed="true">°C</button>
+            <button type="button" data-unit="F" aria-pressed="false">°F</button>
+          </div>
+          <button class="icon-button" id="refresh-button" type="button" aria-label="Refresh weather" title="Refresh weather"></button>
+        </div>
+      </div>
+
+      <div id="partial-warning" class="inline-warning" hidden></div>
+
+      <section class="current-grid" aria-labelledby="current-heading">
+        <div class="current-conditions">
+          <div class="eyebrow" id="current-heading">Now</div>
+          <div class="current-main">
+            <div id="current-icon" aria-hidden="true"></div>
+            <div class="current-reading">
+              <div id="current-temperature" class="current-temperature">—</div>
+              <div id="current-description" class="current-description">Loading conditions</div>
+            </div>
+          </div>
+          <div id="current-meta" class="current-meta"></div>
+          <div class="metrics-grid">
+            <div class="metric"><span class="metric-label">Wind</span><strong id="metric-wind">—</strong></div>
+            <div class="metric"><span class="metric-label">Humidity</span><strong id="metric-humidity">—</strong></div>
+            <div class="metric"><span class="metric-label">Rain</span><strong id="metric-rain">—</strong></div>
+            <div class="metric"><span class="metric-label">Visibility</span><strong id="metric-visibility">—</strong></div>
+          </div>
+        </div>
+        <aside class="current-consensus" aria-labelledby="consensus-heading">
+          <div class="panel-topline"><span class="eyebrow" id="consensus-heading">Source agreement</span><span id="source-badge" class="small-badge">—</span></div>
+          <div class="agreement-value"><strong id="current-spread">—</strong><span id="agreement-label">—</span></div>
+          <div class="agreement-track"><span id="agreement-fill"></span></div>
+          <p id="current-range"></p>
+          <div class="next-window">
+            <div class="eyebrow">Next 24 hours</div>
+            <p id="next-summary">—</p>
+          </div>
+          <button class="text-button" id="compare-current" type="button">Compare current readings <span aria-hidden="true">→</span></button>
+        </aside>
+      </section>
+
+      <section class="hourly-section" aria-labelledby="hourly-heading">
+        <div class="section-heading">
+          <div><span class="eyebrow">Hour by hour</span><h3 id="hourly-heading">The day ahead</h3></div>
+          <div class="chart-legend"><span><i class="legend-temperature"></i>Temperature</span><span><i class="legend-rain"></i>Precipitation</span></div>
+        </div>
+        <div class="hourly-chart-wrap"><svg id="hourly-chart" class="hourly-chart" viewBox="0 0 1000 210" role="img" aria-label="Hourly temperature and precipitation forecast"></svg></div>
+      </section>
+
+      <section class="forecast-section" id="forecast" aria-labelledby="forecast-heading">
+        <div class="forecast-header">
+          <div><span class="eyebrow">16-day outlook</span><h3 id="forecast-heading">The forecast, in full</h3></div>
+          <div class="mode-switch" role="group" aria-label="Forecast view">
+            <button type="button" data-mode="analysis" aria-pressed="true">Analysis</button>
+            <button type="button" data-mode="sources" aria-pressed="false">All sources</button>
+          </div>
+        </div>
+        <p class="mode-description" id="mode-description"></p>
+        <div class="day-strip" id="day-strip" role="list" aria-label="Select forecast day"></div>
+        <div id="day-panel" class="day-panel" aria-live="polite"></div>
+      </section>
+
+      <section class="method-section" id="methodology" aria-labelledby="method-heading">
+        <div class="method-intro">
+          <span class="eyebrow">Behind the forecast</span>
+          <h3 id="method-heading">Transparent by design.</h3>
+          <p>Every agency remains visible. The analysis is a guide, not a replacement for official warnings.</p>
+        </div>
+        <div class="method-content">
+          <details open>
+            <summary>How the consensus is calculated <span>+</span></summary>
+            <div class="details-body">
+              <p>We use a weighted median for temperature and weighted votes for weather conditions. Related model families are grouped so that several versions of the same modelling system do not outvote independent agencies.</p>
+              <p>The displayed range covers the central 80% of source forecasts. “Agreement” combines temperature spread, condition consensus, source coverage and lead time; it is <strong>not</strong> a calibrated probability of being correct. To avoid false certainty, agreement is capped at 60% with one independent model family and 80% with two.</p>
+            </div>
+          </details>
+          <details>
+            <summary>How weights are checked <span>+</span></summary>
+            <div class="details-body">
+              <p id="calibration-explanation">Initial weights are conservative editorial priors, not claimed accuracy scores.</p>
+              <p>When you return, forecasts saved in this browser are compared with Open-Meteo’s historical archive for completed days. Verified local scores are shrunk toward the prior until enough evidence accumulates. Archive data approximates observed weather and is not a station record.</p>
+            </div>
+          </details>
+          <details>
+            <summary>Sources and coverage <span>+</span></summary>
+            <div class="details-body" id="provider-list"></div>
+          </details>
+          <details>
+            <summary>Data and privacy <span>+</span></summary>
+            <div class="details-body">
+              <p>Place search is provided by Open-Meteo. Reverse geocoding is provided by BigDataCloud. Forecast data comes from the agencies listed above, directly or through Open-Meteo. Only the coordinates and search term needed for your request are sent to these services.</p>
+              <p>Forecast and verification history is stored locally in your browser. No account, advertising profile or precise-location database is created. Regional official forecasts appear only where they apply.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div><span class="footer-name">Wenxuan Xu Weather</span><span class="footer-domain">weather.wenxuanxu.uk</span></div>
+      <div class="footer-links"><a href="#methodology">Sources &amp; method</a><a href="https://www.wenxuanxu.uk/" target="_blank" rel="noopener noreferrer">Wenxuan Xu <span aria-hidden="true">↗</span></a></div>
+      <span>© <span id="copyright-year"></span> Wenxuan Xu</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript><div class="noscript">JavaScript is required to retrieve live weather forecasts. Please enable it and reload this page.</div></noscript>
+</body>
+</html>

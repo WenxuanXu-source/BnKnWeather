@@ -1,0 +1,14 @@
+{
+  "name": "Wenxuan Xu Weather",
+  "short_name": "WX Weather",
+  "description": "A clearer view of current weather and a 16-day multi-source forecast.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0a0a0c",
+  "theme_color": "#0a0a0c",
+  "lang": "en",
+  "icons": [
+    { "src": "favicon/favicon-32x32.png", "sizes": "32x32", "type": "image/png" },
+    { "src": "favicon/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

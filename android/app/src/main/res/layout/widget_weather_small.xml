@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:background="@drawable/widget_bg_dark"
+    android:padding="12dp">
+
+    <TextView
+        android:id="@+id/widget_city"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:fontFamily="serif"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
+        android:textColor="#f2eefb"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:text="@string/widget_placeholder_city" />
+
+    <ImageView
+        android:id="@+id/widget_icon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginTop="4dp"
+        android:src="@drawable/w_sunny"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/widget_description" />
+
+    <TextView
+        android:id="@+id/widget_temp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:fontFamily="serif"
+        android:textSize="32sp"
+        android:textStyle="bold"
+        android:textColor="#e9c46a"
+        android:maxLines="1"
+        android:text="--°" />
+
+    <TextView
+        android:id="@+id/widget_cond"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:fontFamily="serif"
+        android:textSize="10.5sp"
+        android:textColor="#f2eefb"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:text="@string/widget_placeholder_cond" />
+
+    <TextView
+        android:id="@+id/widget_hilo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:fontFamily="serif"
+        android:textSize="10sp"
+        android:textColor="#a9a3b8"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:text="@string/widget_placeholder_hilo" />
+
+    <TextView
+        android:id="@+id/widget_updated"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:gravity="center"
+        android:fontFamily="serif"
+        android:textSize="8sp"
+        android:textColor="#7c7689"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:text="@string/widget_placeholder_updated" />
+</LinearLayout>

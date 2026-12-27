@@ -1,16 +1,47 @@
-html.weather-native body { background: var(--bg); }
-html.weather-native .site-header,
-html.weather-native .site-footer,
-html.weather-native .search-section .section-kicker,
-html.weather-native .search-section h1,
-html.weather-native .search-section .intro,
-html.weather-native .search-meta { display: none !important; }
-html.weather-native main { width: min(100% - 28px, 1180px); }
-html.weather-native .search-section { padding: 14px 0 10px !important; max-width: none; }
-html.weather-native .search-form { box-shadow: none; min-height: 54px; }
-html.weather-native .search-form input { font-size: 16px; height: 52px; }
-html.weather-native .search-results { max-height: 56vh; }
-html.weather-native .location-bar { padding-top: 0.85rem; border-top: 0; }
-html.weather-native .dashboard { padding-bottom: 2.5rem; }
-html.weather-native .day-strip::-webkit-scrollbar,
-html.weather-native .hourly-chart-wrap::-webkit-scrollbar { height: 3px; }
+/* Injected by the Weather Android app (WeatherNative bridge).
+   The v1.1 shell draws its own top bar and bottom navigation, so this file only
+   makes the page feel native: full-bleed shell, safe-area padding, no tap flash,
+   no rubber-band scrolling, thin scrollbars. */
+
+html.weather-native,
+html.weather-native body { background: var(--bg); overscroll-behavior: none; }
+
+html.weather-native .app-shell {
+  max-width: none;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  height: 100dvh;
+}
+
+html.weather-native .topbar { padding-top: env(safe-area-inset-top); }
+html.weather-native .bottomnav { padding-bottom: env(safe-area-inset-bottom); }
+html.weather-native .sheet { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+html.weather-native .toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
+
+html.weather-native button,
+html.weather-native .nav-item,
+html.weather-native .d-row,
+html.weather-native .mchip,
+html.weather-native .hcell,
+html.weather-native .search-result,
+html.weather-native .web-fav-item .f-open {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.weather-native input,
+html.weather-native select,
+html.weather-native .method-body,
+html.weather-native .s-row { -webkit-user-select: text; user-select: text; }
+
+/* 16px keeps WebView from zooming the search field on focus. */
+html.weather-native input[type="search"] { font-size: 16px; }
+
+html.weather-native .ens-chart svg,
+html.weather-native .chart-holder svg { touch-action: pan-y; }
+
+html.weather-native ::-webkit-scrollbar { width: 3px; height: 3px; }
+html.weather-native ::-webkit-scrollbar-track { background: transparent; }
+html.weather-native ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }

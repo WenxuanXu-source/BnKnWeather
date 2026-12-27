@@ -11,6 +11,12 @@ ANDROID = Path(__file__).resolve().parents[1]
 SITE = ANDROID.parent / "site"
 DEST = ANDROID / "app" / "src" / "main" / "assets" / "site"
 
+# Top-level site directories that are not part of the app shell: the APK download
+# page, review mockups and the brand palette board. Bundling them would only make
+# the APK bigger without helping the offline shell.
+EXCLUDED_ROOTS = {"app", "v1.1-preview", "icon-preview", "brand-palette", ".scratch"}
+EXCLUDED_SUFFIXES = {".apk", ".psd", ".zip"}
+
 
 def main():
     if DEST.exists():
@@ -22,6 +28,8 @@ def main():
             continue
         rel = item.relative_to(SITE)
         if rel.parts[0] == ".." or rel.name in (".nojekyll",):
+            continue
+        if rel.parts[0] in EXCLUDED_ROOTS or item.suffix.lower() in EXCLUDED_SUFFIXES:
             continue
         target = DEST / rel
         target.parent.mkdir(parents=True, exist_ok=True)

@@ -3,7 +3,10 @@ package uk.wenxuanxu.weather;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -145,6 +148,11 @@ public class MainActivity extends Activity {
 
         applyTheme(false);
         loadFavorites();
+
+        // The v1.1 web page draws its own top bar and bottom navigation, so the native chrome stays
+        // hidden. Its buttons keep their ids and listeners: the web layer calls them through the bridge.
+        topBar.setVisibility(View.GONE);
+        topDivider.setVisibility(View.GONE);
 
         try {
             configureWebView(webView);
@@ -374,6 +382,7 @@ public class MainActivity extends Activity {
         } catch (RuntimeException ignored) {
             // Storage is best-effort.
         }
+        notifyWebFavoritesChanged();
     }
 
     private boolean isValidLatLon(double lat, double lon) {
@@ -388,14 +397,20 @@ public class MainActivity extends Activity {
             renderFavoritesList();
         }
         refreshStarTint();
+        notifyWebFavoritesChanged();
     }
 
     private void renderFavoritesList() {
         favoritesList.removeAllViews();
+        final int accent = Color.parseColor(lightTheme ? "#b57a10" : "#e9c46a");
+        final int primary = Color.parseColor(lightTheme ? "#1b1723" : "#ece9e4");
+        final int muted = Color.parseColor(lightTheme ? "#6c6578" : "#a09caa");
+        final int lavender = Color.parseColor(lightTheme ? "#7541d8" : "#c3a8ff");
+        final int dividerColor = Color.parseColor(lightTheme ? "#e6dfd4" : "#23202f");
         if (favorites.isEmpty()) {
             TextView empty = new TextView(this);
             empty.setText(R.string.favorites_empty);
-            empty.setTextColor(Color.parseColor("#a09caa"));
+            empty.setTextColor(muted);
             empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             empty.setGravity(Gravity.CENTER);
             empty.setPadding(dp(24), dp(22), dp(24), dp(26));
@@ -435,7 +450,7 @@ public class MainActivity extends Activity {
             title.setEllipsize(TextUtils.TruncateAt.END);
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             title.setTypeface(Typeface.SERIF, active ? Typeface.BOLD : Typeface.NORMAL);
-            title.setTextColor(Color.parseColor(active ? "#e9c46a" : "#ece9e4"));
+            title.setTextColor(active ? accent : primary);
             texts.addView(title);
 
             StringBuilder sub = new StringBuilder();
@@ -450,20 +465,20 @@ public class MainActivity extends Activity {
             }
             if (sub.length() > 0) sub.append("   ");
             sub.append(String.format(Locale.US, "%.3f°, %.3f°", fav.optDouble("latitude"), fav.optDouble("longitude")));
-            if (active) sub.append("  · 目前");
+            if (active) sub.append(getString(R.string.favorites_current));
 
             TextView subtitle = new TextView(this);
             subtitle.setText(sub.toString());
             subtitle.setSingleLine(true);
             subtitle.setEllipsize(TextUtils.TruncateAt.END);
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            subtitle.setTextColor(Color.parseColor(active ? "#c3a8ff" : "#a09caa"));
+            subtitle.setTextColor(active ? lavender : muted);
             subtitle.setPadding(0, dp(2), 0, 0);
             texts.addView(subtitle);
 
             ImageButton del = new ImageButton(this);
             del.setImageResource(R.drawable.ic_close);
-            del.setColorFilter(Color.parseColor("#a09caa"));
+            del.setColorFilter(muted);
             del.setBackground(null);
             del.setPadding(dp(9), dp(9), dp(9), dp(9));
             LinearLayout.LayoutParams dpBtnParams = new LinearLayout.LayoutParams(dp(40), dp(40));
@@ -480,7 +495,7 @@ public class MainActivity extends Activity {
             if (i < favorites.size() - 1) {
                 View divider = new View(this);
                 divider.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
-                divider.setBackgroundColor(Color.parseColor("#23202f"));
+                divider.setBackgroundColor(dividerColor);
                 favoritesList.addView(divider);
             }
         }
@@ -540,7 +555,7 @@ public class MainActivity extends Activity {
             renderFavoritesList();
             if (!favoritesOpen) toggleFavoritesPanel(true);
             refreshStarTint();
-            Toast.makeText(this, getString(R.string.favorites_saved) + "：" + name, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.favorites_saved) + " · " + name, Toast.LENGTH_SHORT).show();
         });
     }
 
@@ -586,7 +601,7 @@ public class MainActivity extends Activity {
 
         toggleFavoritesPanel(false);
         webView.loadUrl(url.toString());
-        Toast.makeText(this, getString(R.string.favorites_switch_to) + "：" + name, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, getString(R.string.favorites_switch_to) + " · " + name, Toast.LENGTH_SHORT).show();
     }
 
     private String urlEncode(String value) {
@@ -875,9 +890,9 @@ public class MainActivity extends Activity {
         int line = Color.parseColor(light ? "#d8d1c7" : "#1d1c26");
         int iconTint = Color.parseColor(light ? "#7541d8" : "#c3a8ff");
 
-        topBar.setBackgroundColor(bg);
-        topDivider.setBackgroundColor(line);
-        appTitle.setTextColor(text);
+        topBar.setVisibility(View.GONE);
+        topDivider.setVisibility(View.GONE);
+        applyFavoritesTheme();
         findViewById(R.id.root_layout).setBackgroundColor(bg);
         offlinePanel.setBackgroundColor(bg);
         TextView offlineTitle = findViewById(R.id.offline_title);
@@ -905,6 +920,25 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The favorites panel is native chrome, so it follows the app theme too. */
+    private void applyFavoritesTheme() {
+        if (favoritesPanel == null) return;
+        int panelBg = Color.parseColor(lightTheme ? "#faf8f4" : "#14141a");
+        int text = Color.parseColor(lightTheme ? "#1b1723" : "#ece9e4");
+        int muted = Color.parseColor(lightTheme ? "#6c6578" : "#a09caa");
+        int divider = Color.parseColor(lightTheme ? "#e0d9cd" : "#2b263d");
+        favoritesPanel.setBackgroundColor(panelBg);
+        if (favoritesTitle != null) favoritesTitle.setTextColor(text);
+        View topDivider = findViewById(R.id.favorites_divider_top);
+        if (topDivider != null) topDivider.setBackgroundColor(divider);
+        ImageButton close = findViewById(R.id.btn_close_favorites);
+        if (close != null) close.setColorFilter(muted);
+        // The home-screen widget mirrors the app theme even while the app is closed.
+        getSharedPreferences(WeatherWidgetProvider.PREFS_NAME, MODE_PRIVATE).edit()
+            .putBoolean("dark", !lightTheme).apply();
+        WeatherWidgetProvider.refreshAll(this, false);
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -930,11 +964,24 @@ public class MainActivity extends Activity {
             offlinePanel.setVisibility(View.GONE);
             return;
         }
-        if (webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
+        // Let the page close its own sheets or leave the current tab first.
+        if (webView != null) {
+            webView.evaluateJavascript(
+                "(function(){try{return window.__wxHandleBack?!!window.__wxHandleBack():false;}catch(e){return false;}})()",
+                value -> {
+                    if (!"true".equals(value)) performNativeBack();
+                });
+            return;
         }
+        performNativeBack();
+    }
+
+    private void performNativeBack() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
+        finish();
     }
 
     @Override
@@ -950,6 +997,52 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    // ---------------- Home-screen widget ----------------
+
+    private void pinWidget() {
+        AppWidgetManager manager = AppWidgetManager.getInstance(this);
+        ComponentName provider = new ComponentName(this, WeatherWidgetProvider.class);
+        if (manager == null || !manager.isRequestPinAppWidgetSupported()) {
+            Toast.makeText(this, R.string.widget_pin_unsupported, Toast.LENGTH_LONG).show();
+            return;
+        }
+        Intent callback = new Intent(this, WeatherWidgetProvider.class);
+        callback.setAction(WeatherWidgetProvider.ACTION_REFRESH);
+        PendingIntent success = PendingIntent.getBroadcast(this, 9001, callback,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        boolean requested;
+        try {
+            requested = manager.requestPinAppWidget(provider, null, success);
+        } catch (RuntimeException e) {
+            requested = false;
+        }
+        Toast.makeText(this, requested ? R.string.widget_pin_requested : R.string.widget_pin_unsupported,
+            requested ? Toast.LENGTH_SHORT : Toast.LENGTH_LONG).show();
+        // Give the new widget data right away instead of waiting for the next app push.
+        WeatherWidgetProvider.refreshAll(this, true);
+    }
+
+    private void handleWidgetLocation(String json) {
+        JSONObject location = parseJsObject(json);
+        if (location == null) return;
+        if (!isValidLatLon(location.optDouble("latitude", Double.NaN), location.optDouble("longitude", Double.NaN))) {
+            return;
+        }
+        WeatherWidgetProvider.saveLocation(this, location);
+    }
+
+    private void handleWidgetSnapshot(String json) {
+        JSONObject snapshot = parseJsObject(json);
+        if (snapshot == null) return;
+        WeatherWidgetProvider.saveSnapshot(this, snapshot);
+    }
+
+    /** Tells the page to re-read the native saved-places list (star button state). */
+    private void notifyWebFavoritesChanged() {
+        if (webView == null) return;
+        webView.evaluateJavascript("(window.__wxSyncStar && window.__wxSyncStar());", null);
+    }
+
     public final class WeatherBridge {
         @JavascriptInterface
         public void onThemeChanged(final String theme) {
@@ -962,6 +1055,54 @@ public class MainActivity extends Activity {
                 pageLoadedOnce = true;
                 offlinePanel.setVisibility(View.GONE);
             });
+        }
+
+        /** The web star button opens the native saved-places panel. */
+        @JavascriptInterface
+        public void toggleFavorites() {
+            mainHandler.post(() -> toggleFavoritesPanel(!favoritesOpen));
+        }
+
+        @JavascriptInterface
+        public void closeFavorites() {
+            mainHandler.post(() -> toggleFavoritesPanel(false));
+        }
+
+        /** Synchronous check used by the page to tint its own star button. */
+        @JavascriptInterface
+        public boolean isFavorite(double latitude, double longitude) {
+            if (!isValidLatLon(latitude, longitude)) return false;
+            List<JSONObject> copy;
+            try {
+                copy = new ArrayList<>(favorites);
+            } catch (RuntimeException e) {
+                return false;
+            }
+            for (JSONObject fav : copy) {
+                if (Math.abs(fav.optDouble("latitude") - latitude) < 0.02
+                        && Math.abs(fav.optDouble("longitude") - longitude) < 0.02) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** The page pushes the location it settled on so the widget can work standalone. */
+        @JavascriptInterface
+        public void onLocationChanged(final String json) {
+            mainHandler.post(() -> handleWidgetLocation(json));
+        }
+
+        /** The page pushes a ready-made consensus snapshot for the widget. */
+        @JavascriptInterface
+        public void onWidgetData(final String json) {
+            mainHandler.post(() -> handleWidgetSnapshot(json));
+        }
+
+        /** The page's “Add widget to home screen” button. */
+        @JavascriptInterface
+        public void requestPinWidget() {
+            mainHandler.post(MainActivity.this::pinWidget);
         }
     }
 }

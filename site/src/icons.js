@@ -9,18 +9,39 @@ const paths = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>',
   arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
   external: '<path d="M14 3h7v7M10 14 21 3M21 14v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h6"/>',
-  wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h6"/>',
-  drop: '<path d="M12 2S5 10 5 15a7 7 0 0 0 14 0c0-5-7-13-7-13Z"/>',
-  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  wind: '<path d="M3 8h10.5a2.5 2.5 0 1 0-2.4-3.2M3 12h14a2.5 2.5 0 1 1-2.4 3.2M3 16h6"/>',
+  drop: '<path d="M12 3S5.5 10 5.5 14.8a6.5 6.5 0 0 0 13 0C18.5 10 12 3 12 3Z"/>',
+  eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/>',
   gauge: '<path d="M4 19a9 9 0 1 1 16 0M12 12l4-4M7 17h10"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
   refresh: '<path d="M20 7v5h-5M4 17v-5h5M6.1 8a7 7 0 0 1 11.6-2L20 8M4 16l2.3 2A7 7 0 0 0 18 16"/>',
-  chevron: '<path d="m6 9 6 6 6-6"/>'
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  star: '<path d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1 6.6 20l1-6.1-4.4-4.3 6.1-.9L12 3.2z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8 3.5v3M16 3.5v3"/>',
+  layers: '<path d="M12 3.5l9 4.5-9 4.5-9-4.5 9-4.5Z"/><path d="M3 12.5l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/>',
+  rain: '<path d="M7 14h10a4 4 0 0 0 .4-8A5.5 5.5 0 0 0 6.8 5a4.5 4.5 0 0 0 .2 9Z"/><path d="M8 17l-1 3M12.5 17l-1 3M17 17l-1 3"/>',
+  sunrise: '<path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v4M9 6.5L12 4l3 2.5"/>',
+  sunset: '<path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 8V4M9.5 5.5L12 8l2.5-2.5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  widget: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M3.5 10h17M10 10v10.5"/>'
 };
 
 export function uiIcon(name, className = '') {
-  return `<svg class="ui-icon ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
+  if (name === 'star_filled') {
+    return `<svg class="ui-icon ${className}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths.star}</svg>`;
+  }
+  return `<svg class="ui-icon ${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.info}</svg>`;
+}
+
+export function brandLogoSvg(size = 30) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 96 96" fill="none" aria-hidden="true">
+    <rect x="2" y="2" width="92" height="92" rx="24" fill="#0a0a0c" stroke="#9a6bff" stroke-width="5"/>
+    <path d="M22 52a26 26 0 0 1 52 0" stroke="#9a6bff" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="48" cy="49" r="13" fill="#e9c46a"/>
+    <path d="M22 62h52M32 73h32" stroke="#9a6bff" stroke-width="7" stroke-linecap="round"/>
+  </svg>`;
 }
 
 export function weatherIcon(code = 3, className = '') {

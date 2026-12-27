@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:background="@drawable/widget_bg_dark"
+    android:padding="13dp"
+    android:baselineAligned="false">
+
+    <LinearLayout
+        android:id="@+id/widget_left"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_city"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="#f2eefb"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/widget_placeholder_city" />
+
+        <TextView
+            android:id="@+id/widget_region"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:textSize="10sp"
+            android:textColor="#a9a3b8"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/widget_placeholder_region" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:id="@+id/widget_icon"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:src="@drawable/w_sunny"
+                android:scaleType="fitCenter"
+                android:contentDescription="@string/widget_description" />
+
+            <TextView
+                android:id="@+id/widget_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFamily="serif"
+                android:textSize="34sp"
+                android:textStyle="bold"
+                android:textColor="#e9c46a"
+                android:maxLines="1"
+                android:text="--°" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_cond"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:textSize="11.5sp"
+            android:textColor="#f2eefb"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/widget_placeholder_cond" />
+
+        <TextView
+            android:id="@+id/widget_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:fontFamily="serif"
+            android:textSize="10sp"
+            android:textColor="#a9a3b8"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/widget_placeholder_sub" />
+
+        <TextView
+            android:id="@+id/widget_updated"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:fontFamily="serif"
+            android:textSize="8.5sp"
+            android:textColor="#7c7689"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/widget_placeholder_updated" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/widget_divider"
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="11dp"
+        android:layout_marginEnd="11dp"
+        android:background="#2b263d" />
+
+    <LinearLayout
+        android:id="@+id/widget_right"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1.05"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/widget_days_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="serif"
+                android:textSize="9.5sp"
+                android:letterSpacing="0.08"
+                android:textColor="#a9a3b8"
+                android:maxLines="1"
+                android:text="@string/widget_next_days" />
+
+            <ImageButton
+                android:id="@+id/widget_refresh"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:padding="3dp"
+                android:background="@android:color/transparent"
+                android:src="@drawable/ic_refresh"
+                android:scaleType="fitCenter"
+                android:contentDescription="@string/widget_refresh" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="2dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/widget_day_label_0"
+                android:layout_width="34dp"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:textColor="#e9c46a"
+                android:maxLines="1"
+                android:text="Today" />
+
+            <ImageView
+                android:id="@+id/widget_day_icon_0"
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:src="@drawable/w_cloudy"
+                android:scaleType="fitCenter"
+                android:contentDescription="@string/widget_description" />
+
+            <TextView
+                android:id="@+id/widget_day_hi_0"
+                android:layout_width="30dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                android:textColor="#f2eefb"
+                android:maxLines="1"
+                android:text="--°" />
+
+            <TextView
+                android:id="@+id/widget_day_lo_0"
+                android:layout_width="30dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="10.5sp"
+                android:textColor="#a9a3b8"
+                android:maxLines="1"
+                android:text="--°" />
+
+            <TextView
+                android:id="@+id/widget_day_rain_0"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="9.5sp"
+                android:textColor="#c3a8ff"
+                android:maxLines="1"
+                android:text="" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/widget_day_label_1"
+                android:layout_width="34dp"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:textSize="10.5sp"
+                android:textColor="#f2eefb"
+                android:maxLines="1"
+                android:text="--" />
+
+            <ImageView
+                android:id="@+id/widget_day_icon_1"
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:src="@drawable/w_cloudy"
+                android:scaleType="fitCenter"
+                android:contentDescription="@string/widget_description" />
+
+            <TextView
+                android:id="@+id/widget_day_hi_1"
+                android:layout_width="30dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                android:textColor="#f2eefb"
+                android:maxLines="1"
+                android:text="--°" />
+
+            <TextView
+                android:id="@+id/widget_day_lo_1"
+                android:layout_width="30dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="10.5sp"
+                android:textColor="#a9a3b8"
+                android:maxLines="1"
+                android:text="--°" />
+
+            <TextView
+                android:id="@+id/widget_day_rain_1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="9.5sp"
+                android:textColor="#c3a8ff"
+                android:maxLines="1"
+                android:text="" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/widget_day_label_2"
+                android:layout_width="34dp"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:textSize="10.5sp"
+                android:textColor="#f2eefb"
+                android:maxLines="1"
+                android:text="--" />
+
+            <ImageView
+                android:id="@+id/widget_day_icon_2"
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:src="@drawable/w_cloudy"
+                android:scaleType="fitCenter"
+                android:contentDescription="@string/widget_description" />
+
+            <TextView
+                android:id="@+id/widget_day_hi_2"
+                android:layout_width="30dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                android:textColor="#f2eefb"
+                android:maxLines="1"
+                android:text="--°" />
+
+            <TextView
+                android:id="@+id/widget_day_lo_2"
+                android:layout_width="30dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="10.5sp"
+                android:textColor="#a9a3b8"
+                android:maxLines="1"
+                android:text="--°" />
+
+            <TextView
+                android:id="@+id/widget_day_rain_2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="9.5sp"
+                android:textColor="#c3a8ff"
+                android:maxLines="1"
+                android:text="" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/widget_day_label_3"
+                android:layout_width="34dp"
+                android:layout_height="wrap_content"
+                android:fontFamily="serif"
+                android:textSize="10.5sp"
+                android:textColor="#f2eefb"
+                android:maxLines="1"
+                android:text="--" />
+
+            <ImageView
+                android:id="@+id/widget_day_icon_3"
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:src="@drawable/w_cloudy"
+                android:scaleType="fitCenter"
+                android:contentDescription="@string/widget_description" />
+
+            <TextView
+                android:id="@+id/widget_day_hi_3"
+                android:layout_width="30dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                android:textColor="#f2eefb"
+                android:maxLines="1"
+                android:text="--°" />
+
+            <TextView
+                android:id="@+id/widget_day_lo_3"
+                android:layout_width="30dp"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="10.5sp"
+                android:textColor="#a9a3b8"
+                android:maxLines="1"
+                android:text="--°" />
+
+            <TextView
+                android:id="@+id/widget_day_rain_3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:fontFamily="serif"
+                android:textSize="9.5sp"
+                android:textColor="#c3a8ff"
+                android:maxLines="1"
+                android:text="" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

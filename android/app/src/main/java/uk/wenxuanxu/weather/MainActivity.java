@@ -75,12 +75,12 @@ public class MainActivity extends Activity {
         + "try{"
         + "var s=JSON.parse(localStorage.getItem('wx-last-location')||'null');"
         + "if(s&&typeof s.latitude==='number'&&typeof s.longitude==='number'&&isFinite(s.latitude)&&isFinite(s.longitude)){"
-        + "return {name:s.name||'',region:s.region||'',country:s.country||'',latitude:Number(s.latitude),longitude:Number(s.longitude),timeZone:s.timeZone||''};}"
+        + "return {name:s.name||'',region:s.region||'',country:s.country||'',countryCode:s.countryCode||'',latitude:Number(s.latitude),longitude:Number(s.longitude),timeZone:s.timeZone||''};}"
         + "}catch(e){}"
         + "try{"
         + "var p=new URLSearchParams(location.search);"
         + "var la=parseFloat(p.get('lat')),lo=parseFloat(p.get('lon'));"
-        + "if(isFinite(la)&&isFinite(lo)){return {name:p.get('name')||'',region:p.get('region')||'',country:p.get('country')||'',latitude:la,longitude:lo,timeZone:p.get('tz')||''};}"
+        + "if(isFinite(la)&&isFinite(lo)){return {name:p.get('name')||'',region:p.get('region')||'',country:p.get('country')||'',countryCode:p.get('cc')||'',latitude:la,longitude:lo,timeZone:p.get('tz')||''};}"
         + "}catch(e){}"
         + "return null;"
         + "})()";
@@ -482,12 +482,14 @@ public class MainActivity extends Activity {
             String region = place.optString("region", "").trim();
             String country = place.optString("country", "").trim();
             String tz = place.optString("timeZone", "").trim();
+            String cc = place.optString("countryCode", "").trim();
             try {
                 JSONObject item = new JSONObject();
                 item.put("id", String.format(Locale.US, "%.3f,%.3f", lat, lon));
                 item.put("name", name);
                 item.put("region", region);
                 item.put("country", country);
+                if (!cc.isEmpty()) item.put("countryCode", cc);
                 item.put("latitude", lat);
                 item.put("longitude", lon);
                 if (!tz.isEmpty()) item.put("timeZone", tz);
@@ -536,9 +538,11 @@ public class MainActivity extends Activity {
            .append("&name=").append(urlEncode(name));
         String region = fav.optString("region", "");
         String country = fav.optString("country", "");
+        String cc = fav.optString("countryCode", "");
         String tz = fav.optString("timeZone", "");
         if (!region.isEmpty()) url.append("&region=").append(urlEncode(region));
         if (!country.isEmpty()) url.append("&country=").append(urlEncode(country));
+        if (!cc.isEmpty()) url.append("&cc=").append(urlEncode(cc));
         if (!tz.isEmpty()) url.append("&tz=").append(urlEncode(tz));
 
         toggleFavoritesPanel(false);

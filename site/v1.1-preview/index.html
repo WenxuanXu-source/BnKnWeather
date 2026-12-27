@@ -4,77 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a0c">
-<title>Weather v1.1 設計預覽 · 子頁面與分享看板</title>
+<title>Weather v1.1 Preview · English Serif &amp; Ensemble Chart</title>
 <style>
 :root { --bg:#0a0a0c; --card:#14141c; --line:#262332; --text:#ece9e4; --muted:#a8a2b2; --purple:#9a6bff; --lav:#c3a8ff; --gold:#e9c46a; }
 * { box-sizing:border-box; }
-body { margin:0; background:var(--bg); color:var(--text); font-family:"Iowan Old Style","Microsoft JhengHei","PingFang TC",serif; line-height:1.65; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:Georgia,"Times New Roman",serif; line-height:1.6; }
 .wrap { max-width:1180px; margin:0 auto; padding:20px 14px 64px; }
 a { color:var(--lav); text-decoration:none; }
 .topbar { display:flex; align-items:center; justify-content:space-between; padding:10px 0 16px; border-bottom:1px solid var(--line); margin-bottom:20px; }
-.brand { font-size:22px; font-weight:700; letter-spacing:.5px; }
-.back { font-size:13px; color:var(--muted); border:1px solid var(--line); padding:5px 12px; border-radius:999px; }
+.brand { font-size:22px; font-weight:700; }
+.back { font-family:"PingFang TC","Microsoft JhengHei",sans-serif; font-size:13px; color:var(--muted); border:1px solid var(--line); padding:5px 12px; border-radius:999px; }
 h1 { font-size:26px; line-height:1.3; margin:0 0 8px; }
-h2 { font-size:20px; margin:36px 0 6px; color:var(--gold); }
-p.lead { color:var(--muted); font-size:14.5px; margin:0 0 14px; }
-.badge { display:inline-block; font-size:12px; background:rgba(154,107,255,.16); color:var(--lav); padding:2px 10px; border-radius:999px; margin-bottom:12px; }
+h2 { font-size:20px; margin:34px 0 6px; color:var(--gold); }
+p.lead { color:var(--muted); font-size:14.5px; margin:0 0 14px; font-family:"PingFang TC","Microsoft JhengHei",sans-serif; }
+.badge { display:inline-block; font-family:"PingFang TC","Microsoft JhengHei",sans-serif; font-size:12px; background:rgba(154,107,255,.16); color:var(--lav); padding:2px 10px; border-radius:999px; margin-bottom:12px; }
 .grid2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; }
-.grid3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; }
+.grid4 { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px; }
 .item { background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
-.item .txt { padding:12px 14px 4px; }
-.item h3 { margin:0 0 4px; font-size:16px; color:var(--lav); }
-.item p { margin:0 0 10px; font-size:13px; color:var(--muted); }
-.item a.imglink { display:block; }
+.item .txt { padding:12px 14px 6px; font-family:"PingFang TC","Microsoft JhengHei",sans-serif; }
+.item h3 { margin:0 0 4px; font-size:16px; color:var(--lav); font-family:Georgia,serif; }
+.item p { margin:0 0 8px; font-size:13px; color:var(--muted); }
 .item img { width:100%; height:auto; display:block; background:#000; }
-.item .dl { display:block; text-align:center; font-size:12px; color:var(--gold); padding:8px 0 12px; }
-ul.todo { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px 14px 32px; font-size:14px; color:var(--muted); }
-ul.todo li { margin:6px 0; }
-ul.todo b { color:var(--text); }
-@media (max-width:720px) {
-  .grid3 { grid-template-columns:1fr; }
-  h1 { font-size:22px; }
-}
+.item .dl { display:block; text-align:center; font-family:"PingFang TC","Microsoft JhengHei",sans-serif; font-size:12px; color:var(--gold); padding:8px 0 12px; }
+ul.todo { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px 14px 32px; font-size:14px; color:var(--muted); font-family:"PingFang TC","Microsoft JhengHei",sans-serif; }
+ul.todo li { margin:6px 0; } ul.todo b { color:var(--text); }
+@media (max-width:820px) { .grid4 { grid-template-columns:repeat(2, minmax(0,1fr)); } .grid2 { grid-template-columns:1fr; } h1 { font-size:22px; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="topbar"><span class="brand">Weather · v1.1 預覽</span><a class="back" href="/">回天氣首頁</a></div>
-  <div class="badge">設計示意稿 · 尚未改動正式 App</div>
-  <h1>v1.1 子頁面重構與一鍵分享看板</h1>
-  <p class="lead">每個子頁面鎖定一屏（100dvh）看完所有資訊、不用上下滑動；分享則把當天實況或預報濃縮成一張 1080×1350 直式圖卡。點任何圖可開原尺寸大圖（方便手機雙指放大檢視細節）。</p>
+  <div class="topbar"><span class="brand">Weather · v1.1 Preview</span><a class="back" href="/">回網站首頁</a></div>
+  <div class="badge">第 2 版樣張 · 英文襯線＋Ensemble 折線圖（分享延至 v1.3）</div>
+  <h1>v1.1 Revised Mockups</h1>
+  <p class="lead">已套用：英文介面、全襯線字體、移除分享按鈕（延至 1.3 版）、新增 Ensemble 分頁把各家模型與綜合觀點畫在同一張折線圖上。點任何圖可開原尺寸 PNG 放大檢視。</p>
 
-  <h2>一、四個底部主分頁（深色主題）</h2>
-  <p class="lead">右上角固定：星（收藏）、金分享、重新整理、主題切換。地點列內含「東京 ▾」搜尋選單與「定位」鈕、°C/°F 切換。</p>
+  <h2>1. 新增 Ensemble 視圖：兩種表現變體（A / B 二選一）</h2>
+  <p class="lead">金色粗線為加權綜合觀點，紫系細線為 12 個模型原始預報；兩者都採用零過衝插值，曲線不會跑出模型真實估計範圍之外。</p>
   <div class="grid2">
-    <div class="item"><div class="txt"><h3>① 現在</h3><p>主溫度與實況來源數、6 指標（風／濕／雨／能見度／日出／日落）、來源一致性與高溫分佈點、未來 12 小時走勢與 8 個小時晶片。</p></div><a class="imglink" href="img/p1_now.png"><img src="img/p1_now.png" loading="lazy" alt="現在"></a><a class="dl" href="img/p1_now.png">開啟原圖 ↗</a></div>
-    <div class="item"><div class="txt"><h3>② 逐時</h3><p>可切來源模型（預設 ECMWF）的 24h 溫度曲線＋雨機柱；下方 6×4 方格一次呈現完整 24 小時，無橫向或垂直捲動。</p></div><a class="imglink" href="img/p2_hourly.png"><img src="img/p2_hourly.png" loading="lazy" alt="逐時"></a><a class="dl" href="img/p2_hourly.png">開啟原圖 ↗</a></div>
-    <div class="item"><div class="txt"><h3>③ 預報（綜合觀點）</h3><p>「第 1–8 天／第 9–16 天」分段取代 16 格橫滑；每日高低溫區間條＋信心%；底部詳情卡顯示選定日 80% 區間與雨／大雨／雪機率。</p></div><a class="imglink" href="img/p3_forecast.png"><img src="img/p3_forecast.png" loading="lazy" alt="預報"></a><a class="dl" href="img/p3_forecast.png">開啟原圖 ↗</a></div>
-    <div class="item"><div class="txt"><h3>④ 觀點（多家觀點）</h3><p>12 個全球模型同頁並列（國碼、圖示、高低溫、雨機、權重條）；‹ › 換日、頂部切換「即時觀測對比」；地區官方源（NWS／HKO 等）另列可翻頁。</p></div><a class="imglink" href="img/p4_sources.png"><img src="img/p4_sources.png" loading="lazy" alt="觀點"></a><a class="dl" href="img/p4_sources.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>Variant A · Tributary Fit</h3><p>選定日的 12 個模型點各自拉出支流曲線，向右平滑匯入金色綜合曲線，直接呈現「多家擬合為綜合」的態勢。個人推薦 A。</p></div><a href="img/e4_ensemble_a.png"><img src="img/e4_ensemble_a.png" loading="lazy" alt="Variant A"></a><a class="dl" href="img/e4_ensemble_a.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>Variant B · Clean Plume + Middle 50%</h3><p>平滑模型曲線搭配四分位中間 50% 色帶與最小–最大外框；色帶收束處即模型擬合一致處，畫面最簡潔。</p></div><a href="img/e5_ensemble_b.png"><img src="img/e5_ensemble_b.png" loading="lazy" alt="Variant B"></a><a class="dl" href="img/e5_ensemble_b.png">開啟原圖 ↗</a></div>
   </div>
 
-  <h2>二、分享操作與淺色主題</h2>
+  <h2>2. 五個底部分頁（英文・全襯線）</h2>
+  <p class="lead">底部 5 個分頁：Now · Hourly · Forecast · Ensemble · Models。右上角只留 Star、Refresh、Theme 三顆圖示。</p>
+  <div class="grid4">
+    <div class="item"><div class="txt"><h3>Tab 1 · Now</h3><p>現況大溫度、6 項指標、來源一致性與未來 12 小時。</p></div><a href="img/e1_now.png"><img src="img/e1_now.png" loading="lazy" alt="Now"></a><a class="dl" href="img/e1_now.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>Tab 2 · Hourly</h3><p>可選模型來源的 24h 曲線＋6×4 完整 24 小時格。</p></div><a href="img/e2_hourly.png"><img src="img/e2_hourly.png" loading="lazy" alt="Hourly"></a><a class="dl" href="img/e2_hourly.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>Tab 3 · Forecast</h3><p>綜合 1–8／9–16 天區間條＋選定日詳情與 4 家主源卡。</p></div><a href="img/e3_forecast.png"><img src="img/e3_forecast.png" loading="lazy" alt="Forecast"></a><a class="dl" href="img/e3_forecast.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>Tab 5 · Models</h3><p>12 模型權重／高低溫／雨機表，可切 Live observations。</p></div><a href="img/e6_models.png"><img src="img/e6_models.png" loading="lazy" alt="Models"></a><a class="dl" href="img/e6_models.png">開啟原圖 ↗</a></div>
+  </div>
+
+  <h2>3. 淺色主題的 Ensemble</h2>
   <div class="grid2">
-    <div class="item"><div class="txt"><h3>分享底部選單</h3><p>三張版式即時切換預覽，左鍵直接存到相簿（Android MediaStore，不需儲存權限彈窗），右鍵叫出 Android 原生分享選單直傳 LINE／Telegram／WhatsApp。</p></div><a class="imglink" href="img/p5_share.png"><img src="img/p5_share.png" loading="lazy" alt="分享選單"></a><a class="dl" href="img/p5_share.png">開啟原圖 ↗</a></div>
-    <div class="item"><div class="txt"><h3>淺色（暖紙）主題</h3><p>四個子頁面與所有元件同步支援淺色 token，切換無縫、對比清楚。</p></div><a class="imglink" href="img/p6_light.png"><img src="img/p6_light.png" loading="lazy" alt="淺色主題"></a><a class="dl" href="img/p6_light.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>Light Ensemble</h3><p>淺色暖紙底上，金色綜合線改用較深的琥珀金 #b57a10，避免 #e9c46a 在米白底上看不清；模型線同步加深。</p></div><a href="img/e7_light_ensemble.png"><img src="img/e7_light_ensemble.png" loading="lazy" alt="Light Ensemble"></a><a class="dl" href="img/e7_light_ensemble.png">開啟原圖 ↗</a></div>
+    <div class="item" style="padding:14px 16px;font-family:'PingFang TC','Microsoft JhengHei',sans-serif;font-size:14px;color:var(--muted)">
+      <h3 style="font-family:Georgia,serif">預設參數（回「開工」即照此實作）</h3>
+      <ul class="todo" style="border:none;background:transparent;padding-left:20px">
+        <li><b>分頁</b>：5 個底部 tab（Now / Hourly / Forecast / Ensemble / Models），全部鎖 100dvh 無垂直捲動。</li>
+        <li><b>字體與語言</b>：英文介面，統一襯線（Iowan Old Style → Palatino → Georgia），天氣圖示維持原 SVG 配色。</li>
+        <li><b>Ensemble 預設</b>：預設看 Daily high、Next 10 days（可切 7 / 10 / 16 天與 Daily low）。</li>
+        <li><b>機構提亮</b>：點底部機構 chip 可單獨提亮該模型線並標示名稱；預設全部顯示。</li>
+        <li><b>不包含</b>：分享圖與原生分享橋接（留到 v1.3）。</li>
+      </ul>
+    </div>
   </div>
-
-  <h2>三、三種一鍵分享看板（1080 × 1350 PNG）</h2>
-  <p class="lead">都是一張圖解決問題：精簡、重點自動摘要、深紫金色品牌識別，附更新時間與 weather.wenxuanxu.uk 網址。</p>
-  <div class="grid3">
-    <div class="item"><div class="txt"><h3>當前天氣</h3><p>城市、當地時間、大溫度、4 指標、4 家即時觀測來源對照與平均誤差、未來 14 小時濃縮走勢。</p></div><a class="imglink" href="img/card1_now.png"><img src="img/card1_now.png" loading="lazy" alt="當前天氣看板"></a><a class="dl" href="img/card1_now.png">開啟原圖 ↗</a></div>
-    <div class="item"><div class="txt"><h3>預報 · 綜合觀點版</h3><p>未來 7 天加權綜合：高低溫區間條、雨機、信心點；自動產生「一週重點」與底部「主要降雨窗口／分歧最大日」。</p></div><a class="imglink" href="img/card2_consensus.png"><img src="img/card2_consensus.png" loading="lazy" alt="綜合觀點看板"></a><a class="dl" href="img/card2_consensus.png">開啟原圖 ↗</a></div>
-    <div class="item"><div class="txt"><h3>預報 · 多家觀點版</h3><p>未來 5 天 × 8 家主要機構原始預報矩陣（不混合），頂列放紫色「綜合參考」方便對照，底部自動算出分歧最大與最一致的一天。</p></div><a class="imglink" href="img/card3_multi.png"><img src="img/card3_multi.png" loading="lazy" alt="多家觀點看板"></a><a class="dl" href="img/card3_multi.png">開啟原圖 ↗</a></div>
-  </div>
-
-  <h2>四、預設方案（回覆「全部採用」即可照此開工）</h2>
-  <ul class="todo">
-    <li><b>底部 4 分頁</b>：現在／逐時／預報／觀點；每頁鎖定一屏不捲動。</li>
-    <li><b>語言</b>：App 預設繁體中文；網站版維持英文並在子頁面模式共用版面（或另加 EN／繁中切換）。</li>
-    <li><b>多家觀點分享圖</b>：預設「未來 5 天 × 8 家主要機構」（ECMWF、GFS、ICON、UKMO、Météo-France、GEM、JMA、CMA）＋頂部綜合參考列。</li>
-    <li><b>綜合觀點分享圖</b>：預設「未來 7 天」加權綜合。</li>
-    <li><b>圖片規格</b>：1080 × 1350 PNG 深色系（淺色主題下也維持深色看板以統一品牌辨識，或改跟隨主題可指定）。</li>
-    <li><b>觀測對比頁</b>：App「觀點」分頁內預設看「預報觀點」，可一鍵切「即時觀測對比」。</li>
-  </ul>
 </div>
 </body>
 </html>

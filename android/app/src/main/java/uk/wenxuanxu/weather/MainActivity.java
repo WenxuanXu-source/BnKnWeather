@@ -29,6 +29,7 @@ import android.view.Window;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -37,6 +38,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -144,7 +146,40 @@ public class MainActivity extends Activity {
         applyTheme(false);
         loadFavorites();
 
-        WebSettings settings = webView.getSettings();
+        try {
+            configureWebView(webView);
+        } catch (RuntimeException e) {
+            offlinePanel.setVisibility(View.VISIBLE);
+        }
+
+        btnLocate.setOnClickListener(v -> triggerLocate());
+        btnFavorites.setOnClickListener(v -> toggleFavoritesPanel(!favoritesOpen));
+        btnRefresh.setOnClickListener(v -> triggerRefresh());
+        btnTheme.setOnClickListener(v -> webView.evaluateJavascript(
+            "document.getElementById('theme-toggle') && document.getElementById('theme-toggle').click();", null));
+        btnExternal.setOnClickListener(v -> {
+            String url = webView.getUrl();
+            openExternal(Uri.parse(url != null ? url : START_URL));
+        });
+        btnRetry.setOnClickListener(v -> loadOnlineFresh());
+        btnSaveFavorite.setOnClickListener(v -> saveCurrentFavorite());
+        findViewById(R.id.btn_close_favorites).setOnClickListener(v -> toggleFavoritesPanel(false));
+
+        registerConnectivityMonitor();
+
+        String initialUrl = extractDeepLink(getIntent());
+        if (initialUrl != null) {
+            webView.loadUrl(initialUrl);
+        } else if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
+            // Restored after process recreation.
+        } else {
+            webView.loadUrl(START_URL);
+        }
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
+    private void configureWebView(WebView target) {
+        WebSettings settings = target.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
@@ -158,13 +193,13 @@ public class MainActivity extends Activity {
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
-        webView.setBackgroundColor(Color.parseColor("#0a0a0c"));
-        webView.addJavascriptInterface(new WeatherBridge(), "WeatherNative");
+        target.setBackgroundColor(Color.parseColor("#0a0a0c"));
+        target.addJavascriptInterface(new WeatherBridge(), "WeatherNative");
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
         }
 
-        webView.setWebChromeClient(new WebChromeClient() {
+        target.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 if (newProgress >= 100) {
@@ -219,7 +254,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        webView.setWebViewClient(new WebViewClient() {
+        target.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return handleNavigation(view, request.getUrl());
@@ -275,30 +310,34 @@ public class MainActivity extends Activity {
                     switchToBundledShell();
                 }
             }
+                    @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                mainHandler.post(() -> recreateWebView());
+                return true;
+            }
         });
 
-        btnLocate.setOnClickListener(v -> triggerLocate());
-        btnFavorites.setOnClickListener(v -> toggleFavoritesPanel(!favoritesOpen));
-        btnRefresh.setOnClickListener(v -> triggerRefresh());
-        btnTheme.setOnClickListener(v -> webView.evaluateJavascript(
-            "document.getElementById('theme-toggle') && document.getElementById('theme-toggle').click();", null));
-        btnExternal.setOnClickListener(v -> {
-            String url = webView.getUrl();
-            openExternal(Uri.parse(url != null ? url : START_URL));
-        });
-        btnRetry.setOnClickListener(v -> loadOnlineFresh());
-        btnSaveFavorite.setOnClickListener(v -> saveCurrentFavorite());
-        findViewById(R.id.btn_close_favorites).setOnClickListener(v -> toggleFavoritesPanel(false));
+    }
 
-        registerConnectivityMonitor();
-
-        String initialUrl = extractDeepLink(getIntent());
-        if (initialUrl != null) {
-            webView.loadUrl(initialUrl);
-        } else if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
-            // Restored after process recreation.
-        } else {
-            webView.loadUrl(START_URL);
+    private void recreateWebView() {
+        try {
+            android.view.ViewGroup parent = (android.view.ViewGroup) webView.getParent();
+            String currentUrl = webView.getUrl();
+            if (parent != null) parent.removeView(webView);
+            try { webView.destroy(); } catch (RuntimeException ignored) {}
+            WebView fresh = new WebView(this);
+            fresh.setId(R.id.web_view);
+            webView = fresh;
+            if (parent instanceof FrameLayout) {
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+                ((FrameLayout) parent).addView(fresh, 0, lp);
+            }
+            configureWebView(webView);
+            applyTheme(lightTheme);
+            webView.loadUrl(currentUrl != null && currentUrl.startsWith("http") ? currentUrl : START_URL);
+        } catch (RuntimeException e) {
+            offlinePanel.setVisibility(View.VISIBLE);
         }
     }
 

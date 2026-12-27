@@ -6,4 +6,3 @@ keystore.properties
 build/
 app/build/
 app/src/main/assets/site/
-dist/

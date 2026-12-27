@@ -441,7 +441,7 @@ public class MainActivity extends Activity {
             StringBuilder sub = new StringBuilder();
             String region = fav.optString("region", "").trim();
             String country = fav.optString("country", "").trim();
-            if (!region.isEmpty() && !country.isEmpty() && !region.equals(country)) {
+            if (!region.isEmpty() && !country.isEmpty() && !region.contains(country)) {
                 sub.append(region).append(" · ").append(country);
             } else if (!region.isEmpty()) {
                 sub.append(region);

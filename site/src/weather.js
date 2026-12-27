@@ -47,7 +47,7 @@ function writeCache(location, sources) {
 
 async function fetchJSON(url, options = {}, externalSignal) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25_000);
+  const timeout = setTimeout(() => controller.abort(), 30_000);
   const signal = externalSignal ? AbortSignal.any([controller.signal, externalSignal]) : controller.signal;
   try {
     const response = await fetch(url, { ...options, signal });
@@ -107,11 +107,11 @@ function buildDays(data, model) {
   })).filter((day) => Number.isFinite(day.high) && Number.isFinite(day.low));
 }
 
-function parseOpenMeteo(data, location) {
+function parseOpenMeteo(data, location, providers = OPEN_METEO_MODELS) {
   const sources = [];
   const timeZone = data.timezone || location.timeZone || 'UTC';
   const fetchedAt = new Date().toISOString();
-  for (const provider of OPEN_METEO_MODELS) {
+  for (const provider of providers) {
     const days = buildDays(data, provider.apiModel);
     if (!days.length) {
       sources.push({ providerId: provider.id, status: 'unavailable', error: 'No forecast for this coordinate', days: [], hourly: [], fetchedAt });
@@ -131,19 +131,30 @@ function parseOpenMeteo(data, location) {
 }
 
 async function fetchOpenMeteo(location, signal) {
-  const parameters = new URLSearchParams({
-    latitude: String(location.latitude),
-    longitude: String(location.longitude),
-    hourly: HOURLY_VARIABLES.join(','),
-    daily: DAILY_VARIABLES.join(','),
-    timezone: 'auto',
-    forecast_days: '16',
-    models: OPEN_METEO_MODELS.map((provider) => provider.apiModel).join(',')
+  const chunks = [];
+  for (let index = 0; index < OPEN_METEO_MODELS.length; index += 4) {
+    chunks.push(OPEN_METEO_MODELS.slice(index, index + 4));
+  }
+  const chunkPromises = chunks.map(async (chunk) => {
+    const parameters = new URLSearchParams({
+      latitude: String(location.latitude),
+      longitude: String(location.longitude),
+      hourly: HOURLY_VARIABLES.join(','),
+      daily: DAILY_VARIABLES.join(','),
+      timezone: 'auto',
+      forecast_days: '16',
+      models: chunk.map((provider) => provider.apiModel).join(',')
+    });
+    try {
+      const data = await fetchJSON(`https://api.open-meteo.com/v1/forecast?${parameters}`, {}, signal);
+      return parseOpenMeteo(data, location, chunk);
+    } catch (error) {
+      return { sources: chunk.map((provider) => failed(provider, error)), timeZone: location.timeZone || 'UTC' };
+    }
   });
-  const data = await fetchJSON(`https://api.open-meteo.com/v1/forecast?${parameters}`, {}, signal);
-  const { sources, timeZone } = parseOpenMeteo(data, location);
+
   const currentModels = ['ecmwf_ifs025', 'icon_seamless', 'gfs_seamless', 'ukmo_seamless'];
-  const currentResults = await Promise.allSettled(currentModels.map(async (model) => {
+  const currentPromise = Promise.allSettled(currentModels.map(async (model) => {
     const currentParameters = new URLSearchParams({
       latitude: String(location.latitude),
       longitude: String(location.longitude),
@@ -164,6 +175,11 @@ async function fetchOpenMeteo(location, signal) {
     };
     return { model, current: current.temperature == null ? null : current };
   }));
+
+  const [chunkResults, currentResults] = await Promise.all([Promise.all(chunkPromises), currentPromise]);
+  const sources = chunkResults.flatMap((result) => result.sources);
+  const timeZone = chunkResults.find((result) => result.sources.some((source) => source.status === 'ok'))?.timeZone
+    || location.timeZone || 'UTC';
   for (const result of currentResults) {
     if (result.status !== 'fulfilled' || !result.value.current) continue;
     const source = sources.find((item) => item.providerId === result.value.model);

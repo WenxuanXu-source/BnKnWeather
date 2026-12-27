@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_dark">#0a0a0c</color>
+    <color name="bg_light">#f4f1eb</color>
+    <color name="text_dark">#ece9e4</color>
+    <color name="text_light">#37323d</color>
+    <color name="purple">#9a6bff</color>
+    <color name="purple_light">#c3a8ff</color>
+    <color name="purple_deep">#7541d8</color>
+    <color name="gold">#e9c46a</color>
+    <color name="line_dark">#1d1c26</color>
+    <color name="line_light">#d8d1c7</color>
+    <color name="ic_launcher_background">#0a0a0c</color>
+</resources>

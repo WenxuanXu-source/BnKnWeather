@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wenxuan Xu · Android App 品牌色（www.wenxuanxu.uk 官方色） -->
+<resources>
+    <color name="wx_purple">#9A6BFF</color>
+    <color name="wx_purple_light">#C3A8FF</color>
+    <color name="wx_purple_deep">#794FD6</color>
+    <color name="wx_gold">#E9C46A</color>
+    <color name="wx_bg">#0A0A0C</color>
+    <color name="wx_bg_elevated">#14141A</color>
+    <color name="wx_text">#ECE9E4</color>
+    <color name="wx_muted">#A09CAA</color>
+    <color name="wx_on_accent">#0A0A0C</color>
+    <color name="wx_paper">#F5EFE2</color>
+    <color name="wx_ink">#191611</color>
+</resources>

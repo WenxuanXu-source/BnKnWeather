@@ -1,0 +1,135 @@
+{
+  "name": "Wenxuan Xu App Brand Palette",
+  "version": "1.0.0",
+  "source": "https://www.wenxuanxu.uk/ CSS html[data-theme=dark] custom properties",
+  "css_variables": {
+    "brand_purple": "--accent",
+    "purple_light": "--accent-2",
+    "purple_deep": "--glow (base hex)",
+    "accent_gold": "--emphasis",
+    "bg_dark": "--bg",
+    "bg_elevated": "--bg-elevated",
+    "text_on_dark": "--text",
+    "text_muted": "--muted",
+    "on_accent": "--on-accent",
+    "bg_paper": "html[data-theme=light] --bg"
+  },
+  "colors": {
+    "purple": {
+      "hex": "#9A6BFF",
+      "rgb": [
+        154,
+        107,
+        255
+      ],
+      "token": "--accent",
+      "role": "Primary brand purple: icon structure, arcs, frames, primary buttons"
+    },
+    "purple_light": {
+      "hex": "#C3A8FF",
+      "rgb": [
+        195,
+        168,
+        255
+      ],
+      "token": "--accent-2",
+      "role": "Light lavender accent: highlights, secondary emphasis"
+    },
+    "purple_deep": {
+      "hex": "#794FD6",
+      "rgb": [
+        121,
+        79,
+        214
+      ],
+      "token": "--glow base",
+      "role": "Deeper purple step: pressed states, deeper accents"
+    },
+    "gold": {
+      "hex": "#E9C46A",
+      "rgb": [
+        233,
+        196,
+        106
+      ],
+      "token": "--emphasis",
+      "role": "Signature gold-yellow: focal points (sun core, key highlights), ~10-15% area"
+    },
+    "bg": {
+      "hex": "#0A0A0C",
+      "rgb": [
+        10,
+        10,
+        12
+      ],
+      "token": "--bg",
+      "role": "Dark ink background / icon base"
+    },
+    "bg_elevated": {
+      "hex": "#14141A",
+      "rgb": [
+        20,
+        20,
+        26
+      ],
+      "token": "--bg-elevated",
+      "role": "Dark cards and surfaces"
+    },
+    "text": {
+      "hex": "#ECE9E4",
+      "rgb": [
+        236,
+        233,
+        228
+      ],
+      "token": "--text",
+      "role": "Warm off-white primary text on dark"
+    },
+    "muted": {
+      "hex": "#A09CAA",
+      "rgb": [
+        160,
+        156,
+        170
+      ],
+      "token": "--muted",
+      "role": "Secondary text on dark"
+    },
+    "on_accent": {
+      "hex": "#0A0A0C",
+      "rgb": [
+        10,
+        10,
+        12
+      ],
+      "token": "--on-accent",
+      "role": "Text/icons placed on top of #9A6BFF or #E9C46A"
+    },
+    "paper": {
+      "hex": "#F5EFE2",
+      "rgb": [
+        245,
+        239,
+        226
+      ],
+      "token": "light --bg",
+      "role": "Warm paper light background"
+    },
+    "ink": {
+      "hex": "#191611",
+      "rgb": [
+        25,
+        22,
+        17
+      ],
+      "token": "light --text",
+      "role": "Dark ink text on paper"
+    }
+  },
+  "icon_palette_fixed": {
+    "background": "#0A0A0C",
+    "primary": "#9A6BFF",
+    "accent": "#E9C46A",
+    "note": "Always use this dark-theme trio for all Android app icons; do NOT swap to www light-theme accent #a87a13 or emphasis #1d4ed8. Flat solid colors only, no gradients/shadows, rounded caps/corners."
+  }
+}

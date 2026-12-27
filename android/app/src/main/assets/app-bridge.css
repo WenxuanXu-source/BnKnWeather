@@ -1,0 +1,16 @@
+html.weather-native body { background: var(--bg); }
+html.weather-native .site-header,
+html.weather-native .site-footer,
+html.weather-native .search-section .section-kicker,
+html.weather-native .search-section h1,
+html.weather-native .search-section .intro,
+html.weather-native .search-meta { display: none !important; }
+html.weather-native main { width: min(100% - 28px, 1180px); }
+html.weather-native .search-section { padding: 14px 0 10px !important; max-width: none; }
+html.weather-native .search-form { box-shadow: none; min-height: 54px; }
+html.weather-native .search-form input { font-size: 16px; height: 52px; }
+html.weather-native .search-results { max-height: 56vh; }
+html.weather-native .location-bar { padding-top: 0.85rem; border-top: 0; }
+html.weather-native .dashboard { padding-bottom: 2.5rem; }
+html.weather-native .day-strip::-webkit-scrollbar,
+html.weather-native .hourly-chart-wrap::-webkit-scrollbar { height: 3px; }

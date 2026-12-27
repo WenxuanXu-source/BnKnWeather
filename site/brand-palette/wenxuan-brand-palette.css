@@ -1,0 +1,15 @@
+/* Wenxuan Xu · App 品牌配色規範 v1.0（取自 www.wenxuanxu.uk 官方 CSS 變數） */
+:root {
+  --wx-purple: #9A6BFF;        /* --accent 品牌紫（圖示主色、主按鈕） */
+  --wx-purple-light: #C3A8FF;  /* --accent-2 淺紫輔助 */
+  --wx-purple-deep: #794FD6;   /* --glow 基色：深紫階（需要更深紫時使用） */
+  --wx-gold: #E9C46A;          /* --emphasis 星耀金（焦點色，約 10% 面積） */
+  --wx-bg: #0A0A0C;            /* --bg 墨黑底 */
+  --wx-bg-elevated: #14141A;   /* --bg-elevated 深色卡片底 */
+  --wx-text: #ECE9E4;          /* --text 暖紙字 */
+  --wx-muted: #A09CAA;         /* --muted 次要文字 */
+  --wx-on-accent: #0A0A0C;     /* 壓在紫/金底色上的文字色 */
+  --wx-paper: #F5EFE2;         /* 亮色暖紙底 */
+  --wx-ink: #191611;           /* 暖紙上的墨色字 */
+  /* App 圖示固定三色：#0A0A0C 底 + #9A6BFF 紫 + #E9C46A 金（純平面實色） */
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Weather</string>
+    <string name="locate_desc">Use current location</string>
+    <string name="refresh_desc">Refresh forecast</string>
+    <string name="theme_desc">Toggle colour theme</string>
+    <string name="external_desc">Open in browser</string>
+    <string name="offline_title">Connection unavailable</string>
+    <string name="offline_body">Live forecasts and the offline weather shell could not be loaded. Check your internet connection and try again.</string>
+    <string name="retry">Try again</string>
+</resources>

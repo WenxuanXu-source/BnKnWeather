@@ -80,8 +80,11 @@ export function browserLocation() {
 
 export function locationFromUrl() {
   const parameters = new URLSearchParams(globalThis.location?.search || '');
-  const latitude = Number(parameters.get('lat'));
-  const longitude = Number(parameters.get('lon'));
+  const latRaw = parameters.get('lat');
+  const lonRaw = parameters.get('lon');
+  if (latRaw === null || lonRaw === null || latRaw.trim() === '' || lonRaw.trim() === '') return null;
+  const latitude = Number(latRaw);
+  const longitude = Number(lonRaw);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
   return {
     id: parameters.get('id') || `url-${latitude.toFixed(3)},${longitude.toFixed(3)}`,

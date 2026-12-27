@@ -6,9 +6,12 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -18,12 +21,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
-import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -32,16 +37,24 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,6 +67,23 @@ public class MainActivity extends Activity {
     private static final String START_URL = "https://weather.wenxuanxu.uk/";
     private static final String SITE_HOST = "weather.wenxuanxu.uk";
     private static final int REQ_LOCATION = 4101;
+    private static final String PREFS_NAME = "weather_app_prefs";
+    private static final String KEY_FAVORITES = "favorite_locations_v1";
+
+    private static final String CURRENT_LOCATION_JS =
+        "(function(){"
+        + "try{"
+        + "var s=JSON.parse(localStorage.getItem('wx-last-location')||'null');"
+        + "if(s&&typeof s.latitude==='number'&&typeof s.longitude==='number'&&isFinite(s.latitude)&&isFinite(s.longitude)){"
+        + "return {name:s.name||'',region:s.region||'',country:s.country||'',latitude:Number(s.latitude),longitude:Number(s.longitude),timeZone:s.timeZone||''};}"
+        + "}catch(e){}"
+        + "try{"
+        + "var p=new URLSearchParams(location.search);"
+        + "var la=parseFloat(p.get('lat')),lo=parseFloat(p.get('lon'));"
+        + "if(isFinite(la)&&isFinite(lo)){return {name:p.get('name')||'',region:p.get('region')||'',country:p.get('country')||'',latitude:la,longitude:lo,timeZone:p.get('tz')||''};}"
+        + "}catch(e){}"
+        + "return null;"
+        + "})()";
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -61,19 +91,27 @@ public class MainActivity extends Activity {
     private View topDivider;
     private TextView appTitle;
     private ImageButton btnLocate;
+    private ImageButton btnFavorites;
     private ImageButton btnRefresh;
     private ImageButton btnTheme;
     private ImageButton btnExternal;
     private LinearLayout offlinePanel;
     private Button btnRetry;
+    private LinearLayout favoritesPanel;
+    private TextView favoritesTitle;
+    private LinearLayout favoritesList;
+    private ScrollView favoritesScroll;
+    private Button btnSaveFavorite;
 
     private boolean useBundledFallback = false;
     private boolean pageLoadedOnce = false;
     private boolean wasOffline = false;
     private boolean geoRequestInFlight = false;
     private boolean lightTheme = false;
+    private boolean favoritesOpen = false;
     private String bridgeCssCache = null;
 
+    private final ArrayList<JSONObject> favorites = new ArrayList<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final List<GeolocationPermissions.Callback> pendingGeoCallbacks = new ArrayList<>();
     private final List<String> pendingGeoOrigins = new ArrayList<>();
@@ -89,6 +127,7 @@ public class MainActivity extends Activity {
         topDivider = findViewById(R.id.top_divider);
         appTitle = findViewById(R.id.app_title);
         btnLocate = findViewById(R.id.btn_locate);
+        btnFavorites = findViewById(R.id.btn_favorites);
         btnRefresh = findViewById(R.id.btn_refresh);
         btnTheme = findViewById(R.id.btn_theme);
         btnExternal = findViewById(R.id.btn_external);
@@ -96,8 +135,14 @@ public class MainActivity extends Activity {
         offlinePanel = findViewById(R.id.offline_panel);
         btnRetry = findViewById(R.id.btn_retry);
         webView = findViewById(R.id.web_view);
+        favoritesPanel = findViewById(R.id.favorites_panel);
+        favoritesTitle = findViewById(R.id.favorites_title);
+        favoritesList = findViewById(R.id.favorites_list);
+        favoritesScroll = findViewById(R.id.favorites_scroll);
+        btnSaveFavorite = findViewById(R.id.btn_save_favorite);
 
         applyTheme(false);
+        loadFavorites();
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -137,34 +182,39 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                // Weather does not use camera or microphone.
-                request.deny();
+                // Camera/microphone are not used; PermissionRequest callbacks may arrive off main thread.
+                mainHandler.post(request::deny);
             }
 
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
                 final WebView tempWebView = new WebView(MainActivity.this);
+                final boolean[] cleaned = {false};
+                final Runnable cleanup = () -> {
+                    if (cleaned[0]) return;
+                    cleaned[0] = true;
+                    try { tempWebView.stopLoading(); } catch (RuntimeException ignored) {}
+                    try { tempWebView.destroy(); } catch (RuntimeException ignored) {}
+                };
                 tempWebView.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                         handleNavigation(view, request.getUrl());
-                        v.stopLoading();
-                        mainHandler.postDelayed(v::destroy, 500);
+                        mainHandler.postDelayed(cleanup, 300);
                         return true;
                     }
 
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, String url) {
                         handleNavigation(view, Uri.parse(url));
-                        v.stopLoading();
-                        mainHandler.postDelayed(v::destroy, 500);
+                        mainHandler.postDelayed(cleanup, 300);
                         return true;
                     }
                 });
                 WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
                 transport.setWebView(tempWebView);
                 resultMsg.sendToTarget();
-                mainHandler.postDelayed(tempWebView::destroy, 15000);
+                mainHandler.postDelayed(cleanup, 15000);
                 return true;
             }
         });
@@ -203,11 +253,13 @@ public class MainActivity extends Activity {
                 progressBar.setVisibility(View.VISIBLE);
                 offlinePanel.setVisibility(View.GONE);
                 injectBridgeScript();
+                refreshStarTint();
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 injectBridgeScript();
+                refreshStarTint();
             }
 
             @Override
@@ -226,6 +278,7 @@ public class MainActivity extends Activity {
         });
 
         btnLocate.setOnClickListener(v -> triggerLocate());
+        btnFavorites.setOnClickListener(v -> toggleFavoritesPanel(!favoritesOpen));
         btnRefresh.setOnClickListener(v -> triggerRefresh());
         btnTheme.setOnClickListener(v -> webView.evaluateJavascript(
             "document.getElementById('theme-toggle') && document.getElementById('theme-toggle').click();", null));
@@ -234,6 +287,8 @@ public class MainActivity extends Activity {
             openExternal(Uri.parse(url != null ? url : START_URL));
         });
         btnRetry.setOnClickListener(v -> loadOnlineFresh());
+        btnSaveFavorite.setOnClickListener(v -> saveCurrentFavorite());
+        findViewById(R.id.btn_close_favorites).setOnClickListener(v -> toggleFavoritesPanel(false));
 
         registerConnectivityMonitor();
 
@@ -246,6 +301,290 @@ public class MainActivity extends Activity {
             webView.loadUrl(START_URL);
         }
     }
+
+    // ---------------- Favorites ----------------
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void loadFavorites() {
+        favorites.clear();
+        try {
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            String raw = prefs.getString(KEY_FAVORITES, "[]");
+            JSONArray arr = new JSONArray(raw != null ? raw : "[]");
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null && isValidLatLon(o.optDouble("latitude", Double.NaN), o.optDouble("longitude", Double.NaN))) {
+                    favorites.add(o);
+                }
+            }
+        } catch (RuntimeException | JSONException e) {
+            favorites.clear();
+        }
+        renderFavoritesList();
+        refreshStarTint();
+    }
+
+    private void persistFavorites() {
+        try {
+            JSONArray arr = new JSONArray();
+            for (JSONObject o : favorites) arr.put(o);
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putString(KEY_FAVORITES, arr.toString()).apply();
+        } catch (RuntimeException ignored) {
+            // Storage is best-effort.
+        }
+    }
+
+    private boolean isValidLatLon(double lat, double lon) {
+        return !Double.isNaN(lat) && !Double.isNaN(lon) && !Double.isInfinite(lat) && !Double.isInfinite(lon)
+            && Math.abs(lat) <= 90.0 && Math.abs(lon) <= 180.0;
+    }
+
+    private void toggleFavoritesPanel(boolean show) {
+        favoritesOpen = show;
+        favoritesPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            renderFavoritesList();
+        }
+        refreshStarTint();
+    }
+
+    private void renderFavoritesList() {
+        favoritesList.removeAllViews();
+        if (favorites.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(R.string.favorites_empty);
+            empty.setTextColor(Color.parseColor("#a09caa"));
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            empty.setGravity(Gravity.CENTER);
+            empty.setPadding(dp(24), dp(22), dp(24), dp(26));
+            favoritesList.addView(empty);
+            setFavoritesScrollHeight(dp(118));
+            return;
+        }
+
+        TypedValue outValue = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, outValue, true);
+        Drawable ripple = getResources().getDrawable(outValue.resourceId, getTheme());
+
+        for (int i = 0; i < favorites.size(); i++) {
+            final int index = i;
+            JSONObject fav = favorites.get(i);
+            String name = fav.optString("name", "").trim();
+            if (name.isEmpty()) name = String.format(Locale.US, "%.2f, %.2f", fav.optDouble("latitude"), fav.optDouble("longitude"));
+            boolean active = isFavoriteCoordinatesCurrent(fav);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setBackground(ripple.getConstantState() != null ? ripple.getConstantState().newDrawable().mutate() : ripple);
+            row.setMinimumHeight(dp(62));
+            row.setClickable(true);
+            row.setFocusable(true);
+
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            texts.setPadding(dp(16), dp(9), dp(8), dp(9));
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            texts.setLayoutParams(tp);
+
+            TextView title = new TextView(this);
+            title.setText(name);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            title.setTypeface(Typeface.SERIF, active ? Typeface.BOLD : Typeface.NORMAL);
+            title.setTextColor(Color.parseColor(active ? "#e9c46a" : "#ece9e4"));
+            texts.addView(title);
+
+            StringBuilder sub = new StringBuilder();
+            String region = fav.optString("region", "").trim();
+            String country = fav.optString("country", "").trim();
+            if (!region.isEmpty() && !country.isEmpty() && !region.equals(country)) {
+                sub.append(region).append(" · ").append(country);
+            } else if (!region.isEmpty()) {
+                sub.append(region);
+            } else {
+                sub.append(country);
+            }
+            if (sub.length() > 0) sub.append("   ");
+            sub.append(String.format(Locale.US, "%.3f°, %.3f°", fav.optDouble("latitude"), fav.optDouble("longitude")));
+            if (active) sub.append("  · 目前");
+
+            TextView subtitle = new TextView(this);
+            subtitle.setText(sub.toString());
+            subtitle.setSingleLine(true);
+            subtitle.setEllipsize(TextUtils.TruncateAt.END);
+            subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            subtitle.setTextColor(Color.parseColor(active ? "#c3a8ff" : "#a09caa"));
+            subtitle.setPadding(0, dp(2), 0, 0);
+            texts.addView(subtitle);
+
+            ImageButton del = new ImageButton(this);
+            del.setImageResource(R.drawable.ic_close);
+            del.setColorFilter(Color.parseColor("#a09caa"));
+            del.setBackground(null);
+            del.setPadding(dp(9), dp(9), dp(9), dp(9));
+            LinearLayout.LayoutParams dpBtnParams = new LinearLayout.LayoutParams(dp(40), dp(40));
+            dpBtnParams.setMarginEnd(dp(10));
+            del.setLayoutParams(dpBtnParams);
+            del.setContentDescription(getString(R.string.favorites_removed));
+            del.setOnClickListener(v -> removeFavoriteAt(index));
+
+            row.addView(texts);
+            row.addView(del);
+            row.setOnClickListener(v -> openFavorite(favorites.get(index)));
+            favoritesList.addView(row);
+
+            if (i < favorites.size() - 1) {
+                View divider = new View(this);
+                divider.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+                divider.setBackgroundColor(Color.parseColor("#23202f"));
+                favoritesList.addView(divider);
+            }
+        }
+        int desired = favorites.size() * (dp(62) + dp(1)) + dp(8);
+        setFavoritesScrollHeight(Math.min(desired, dp(320)));
+    }
+
+    private void setFavoritesScrollHeight(int heightPx) {
+        android.view.ViewGroup.LayoutParams lp = favoritesScroll.getLayoutParams();
+        lp.height = heightPx;
+        favoritesScroll.setLayoutParams(lp);
+    }
+
+    private void saveCurrentFavorite() {
+        webView.evaluateJavascript(CURRENT_LOCATION_JS, raw -> {
+            JSONObject place = parseJsObject(raw);
+            if (place == null) {
+                Toast.makeText(this, R.string.favorites_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            double lat = place.optDouble("latitude", Double.NaN);
+            double lon = place.optDouble("longitude", Double.NaN);
+            if (!isValidLatLon(lat, lon)) {
+                Toast.makeText(this, R.string.favorites_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            for (JSONObject existing : favorites) {
+                if (Math.abs(existing.optDouble("latitude") - lat) < 0.02
+                        && Math.abs(existing.optDouble("longitude") - lon) < 0.02) {
+                    Toast.makeText(this, R.string.favorites_exists, Toast.LENGTH_SHORT).show();
+                    if (!favoritesOpen) toggleFavoritesPanel(true);
+                    refreshStarTint();
+                    return;
+                }
+            }
+            String name = place.optString("name", "").trim();
+            if (name.isEmpty()) name = String.format(Locale.US, "Lat %.2f", lat);
+            String region = place.optString("region", "").trim();
+            String country = place.optString("country", "").trim();
+            String tz = place.optString("timeZone", "").trim();
+            try {
+                JSONObject item = new JSONObject();
+                item.put("id", String.format(Locale.US, "%.3f,%.3f", lat, lon));
+                item.put("name", name);
+                item.put("region", region);
+                item.put("country", country);
+                item.put("latitude", lat);
+                item.put("longitude", lon);
+                if (!tz.isEmpty()) item.put("timeZone", tz);
+                favorites.add(0, item);
+            } catch (JSONException e) {
+                return;
+            }
+            persistFavorites();
+            renderFavoritesList();
+            if (!favoritesOpen) toggleFavoritesPanel(true);
+            refreshStarTint();
+            Toast.makeText(this, getString(R.string.favorites_saved) + "：" + name, Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private JSONObject parseJsObject(String raw) {
+        if (raw == null || raw.isEmpty() || "null".equals(raw)) return null;
+        try {
+            Object v = new JSONTokener(raw).nextValue();
+            if (v instanceof JSONObject) return (JSONObject) v;
+            if (v instanceof String) {
+                Object inner = new JSONTokener((String) v).nextValue();
+                if (inner instanceof JSONObject) return (JSONObject) inner;
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private void removeFavoriteAt(int index) {
+        if (index < 0 || index >= favorites.size()) return;
+        favorites.remove(index);
+        persistFavorites();
+        renderFavoritesList();
+        refreshStarTint();
+        Toast.makeText(this, R.string.favorites_removed, Toast.LENGTH_SHORT).show();
+    }
+
+    private void openFavorite(JSONObject fav) {
+        String name = fav.optString("name", "Selected location");
+        double lat = fav.optDouble("latitude", 0);
+        double lon = fav.optDouble("longitude", 0);
+        StringBuilder url = new StringBuilder(START_URL);
+        url.append("?lat=").append(String.format(Locale.US, "%.4f", lat))
+           .append("&lon=").append(String.format(Locale.US, "%.4f", lon))
+           .append("&name=").append(urlEncode(name));
+        String region = fav.optString("region", "");
+        String country = fav.optString("country", "");
+        String tz = fav.optString("timeZone", "");
+        if (!region.isEmpty()) url.append("&region=").append(urlEncode(region));
+        if (!country.isEmpty()) url.append("&country=").append(urlEncode(country));
+        if (!tz.isEmpty()) url.append("&tz=").append(urlEncode(tz));
+
+        toggleFavoritesPanel(false);
+        webView.loadUrl(url.toString());
+        Toast.makeText(this, getString(R.string.favorites_switch_to) + "：" + name, Toast.LENGTH_SHORT).show();
+    }
+
+    private String urlEncode(String value) {
+        try {
+            return URLEncoder.encode(value, "UTF-8").replace("+", "%20");
+        } catch (UnsupportedEncodingException e) {
+            return value;
+        }
+    }
+
+    private boolean isFavoriteCoordinatesCurrent(JSONObject fav) {
+        double lat = fav.optDouble("latitude", Double.NaN);
+        double lon = fav.optDouble("longitude", Double.NaN);
+        String curUrl = webView.getUrl();
+        if (curUrl == null) return false;
+        try {
+            Uri u = Uri.parse(curUrl);
+            String la = u.getQueryParameter("lat");
+            String lo = u.getQueryParameter("lon");
+            if (la != null && lo != null) {
+                double clat = Double.parseDouble(la);
+                double clon = Double.parseDouble(lo);
+                return Math.abs(clat - lat) < 0.02 && Math.abs(clon - lon) < 0.02;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    private void refreshStarTint() {
+        if (btnFavorites == null) return;
+        if (favoritesOpen) {
+            btnFavorites.setImageResource(R.drawable.ic_star_filled);
+            btnFavorites.setColorFilter(Color.parseColor("#e9c46a"));
+            return;
+        }
+        btnFavorites.setImageResource(R.drawable.ic_star);
+        btnFavorites.setColorFilter(Color.parseColor(lightTheme ? "#7541d8" : "#c3a8ff"));
+    }
+
+    // ---------------- Navigation, location, theme ----------------
 
     private String extractDeepLink(Intent intent) {
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) {
@@ -286,7 +625,10 @@ public class MainActivity extends Activity {
     private void switchToBundledShell() {
         if (useBundledFallback) return;
         useBundledFallback = true;
-        webView.loadUrl(START_URL);
+        String query = null;
+        String current = webView.getUrl();
+        if (current != null) query = Uri.parse(current).getQuery();
+        webView.loadUrl(START_URL + (query != null ? "?" + query : ""));
     }
 
     private void loadOnlineFresh() {
@@ -503,6 +845,7 @@ public class MainActivity extends Activity {
         btnRefresh.setColorFilter(iconTint);
         btnTheme.setColorFilter(iconTint);
         btnExternal.setColorFilter(iconTint);
+        refreshStarTint();
         if (webView != null) webView.setBackgroundColor(bg);
 
         Window window = getWindow();
@@ -530,12 +873,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        webView.saveState(outState);
+        if (webView != null) webView.saveState(outState);
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (favoritesOpen) {
+            toggleFavoritesPanel(false);
+            return;
+        }
         if (offlinePanel.getVisibility() == View.VISIBLE && pageLoadedOnce) {
             offlinePanel.setVisibility(View.GONE);
             return;

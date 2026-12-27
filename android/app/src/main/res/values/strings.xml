@@ -8,4 +8,14 @@
     <string name="offline_title">Connection unavailable</string>
     <string name="offline_body">Live forecasts and the offline weather shell could not be loaded. Check your internet connection and try again.</string>
     <string name="retry">Try again</string>
+    <string name="favorites_title">收藏地點</string>
+    <string name="favorites_save">＋ 收藏目前地點</string>
+    <string name="favorites_empty">尚無收藏地點
+搜尋或定位到喜歡的城市後，點上方「＋ 收藏目前地點」即可加入</string>
+    <string name="favorites_saved">已加入收藏</string>
+    <string name="favorites_exists">此地點已在收藏中</string>
+    <string name="favorites_removed">已移除收藏</string>
+    <string name="favorites_unavailable">尚未取得目前地點，請稍候再試</string>
+    <string name="favorites_switch_to">切換至</string>
+    <string name="close">關閉</string>
 </resources>

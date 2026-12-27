@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0c">
+<title>Weather v1.1 設計預覽 · 子頁面與分享看板</title>
+<style>
+:root { --bg:#0a0a0c; --card:#14141c; --line:#262332; --text:#ece9e4; --muted:#a8a2b2; --purple:#9a6bff; --lav:#c3a8ff; --gold:#e9c46a; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:"Iowan Old Style","Microsoft JhengHei","PingFang TC",serif; line-height:1.65; }
+.wrap { max-width:1180px; margin:0 auto; padding:20px 14px 64px; }
+a { color:var(--lav); text-decoration:none; }
+.topbar { display:flex; align-items:center; justify-content:space-between; padding:10px 0 16px; border-bottom:1px solid var(--line); margin-bottom:20px; }
+.brand { font-size:22px; font-weight:700; letter-spacing:.5px; }
+.back { font-size:13px; color:var(--muted); border:1px solid var(--line); padding:5px 12px; border-radius:999px; }
+h1 { font-size:26px; line-height:1.3; margin:0 0 8px; }
+h2 { font-size:20px; margin:36px 0 6px; color:var(--gold); }
+p.lead { color:var(--muted); font-size:14.5px; margin:0 0 14px; }
+.badge { display:inline-block; font-size:12px; background:rgba(154,107,255,.16); color:var(--lav); padding:2px 10px; border-radius:999px; margin-bottom:12px; }
+.grid2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; }
+.grid3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:14px; }
+.item { background:var(--card); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+.item .txt { padding:12px 14px 4px; }
+.item h3 { margin:0 0 4px; font-size:16px; color:var(--lav); }
+.item p { margin:0 0 10px; font-size:13px; color:var(--muted); }
+.item a.imglink { display:block; }
+.item img { width:100%; height:auto; display:block; background:#000; }
+.item .dl { display:block; text-align:center; font-size:12px; color:var(--gold); padding:8px 0 12px; }
+ul.todo { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px 14px 32px; font-size:14px; color:var(--muted); }
+ul.todo li { margin:6px 0; }
+ul.todo b { color:var(--text); }
+@media (max-width:720px) {
+  .grid3 { grid-template-columns:1fr; }
+  h1 { font-size:22px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar"><span class="brand">Weather · v1.1 預覽</span><a class="back" href="/">回天氣首頁</a></div>
+  <div class="badge">設計示意稿 · 尚未改動正式 App</div>
+  <h1>v1.1 子頁面重構與一鍵分享看板</h1>
+  <p class="lead">每個子頁面鎖定一屏（100dvh）看完所有資訊、不用上下滑動；分享則把當天實況或預報濃縮成一張 1080×1350 直式圖卡。點任何圖可開原尺寸大圖（方便手機雙指放大檢視細節）。</p>
+
+  <h2>一、四個底部主分頁（深色主題）</h2>
+  <p class="lead">右上角固定：星（收藏）、金分享、重新整理、主題切換。地點列內含「東京 ▾」搜尋選單與「定位」鈕、°C/°F 切換。</p>
+  <div class="grid2">
+    <div class="item"><div class="txt"><h3>① 現在</h3><p>主溫度與實況來源數、6 指標（風／濕／雨／能見度／日出／日落）、來源一致性與高溫分佈點、未來 12 小時走勢與 8 個小時晶片。</p></div><a class="imglink" href="img/p1_now.png"><img src="img/p1_now.png" loading="lazy" alt="現在"></a><a class="dl" href="img/p1_now.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>② 逐時</h3><p>可切來源模型（預設 ECMWF）的 24h 溫度曲線＋雨機柱；下方 6×4 方格一次呈現完整 24 小時，無橫向或垂直捲動。</p></div><a class="imglink" href="img/p2_hourly.png"><img src="img/p2_hourly.png" loading="lazy" alt="逐時"></a><a class="dl" href="img/p2_hourly.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>③ 預報（綜合觀點）</h3><p>「第 1–8 天／第 9–16 天」分段取代 16 格橫滑；每日高低溫區間條＋信心%；底部詳情卡顯示選定日 80% 區間與雨／大雨／雪機率。</p></div><a class="imglink" href="img/p3_forecast.png"><img src="img/p3_forecast.png" loading="lazy" alt="預報"></a><a class="dl" href="img/p3_forecast.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>④ 觀點（多家觀點）</h3><p>12 個全球模型同頁並列（國碼、圖示、高低溫、雨機、權重條）；‹ › 換日、頂部切換「即時觀測對比」；地區官方源（NWS／HKO 等）另列可翻頁。</p></div><a class="imglink" href="img/p4_sources.png"><img src="img/p4_sources.png" loading="lazy" alt="觀點"></a><a class="dl" href="img/p4_sources.png">開啟原圖 ↗</a></div>
+  </div>
+
+  <h2>二、分享操作與淺色主題</h2>
+  <div class="grid2">
+    <div class="item"><div class="txt"><h3>分享底部選單</h3><p>三張版式即時切換預覽，左鍵直接存到相簿（Android MediaStore，不需儲存權限彈窗），右鍵叫出 Android 原生分享選單直傳 LINE／Telegram／WhatsApp。</p></div><a class="imglink" href="img/p5_share.png"><img src="img/p5_share.png" loading="lazy" alt="分享選單"></a><a class="dl" href="img/p5_share.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>淺色（暖紙）主題</h3><p>四個子頁面與所有元件同步支援淺色 token，切換無縫、對比清楚。</p></div><a class="imglink" href="img/p6_light.png"><img src="img/p6_light.png" loading="lazy" alt="淺色主題"></a><a class="dl" href="img/p6_light.png">開啟原圖 ↗</a></div>
+  </div>
+
+  <h2>三、三種一鍵分享看板（1080 × 1350 PNG）</h2>
+  <p class="lead">都是一張圖解決問題：精簡、重點自動摘要、深紫金色品牌識別，附更新時間與 weather.wenxuanxu.uk 網址。</p>
+  <div class="grid3">
+    <div class="item"><div class="txt"><h3>當前天氣</h3><p>城市、當地時間、大溫度、4 指標、4 家即時觀測來源對照與平均誤差、未來 14 小時濃縮走勢。</p></div><a class="imglink" href="img/card1_now.png"><img src="img/card1_now.png" loading="lazy" alt="當前天氣看板"></a><a class="dl" href="img/card1_now.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>預報 · 綜合觀點版</h3><p>未來 7 天加權綜合：高低溫區間條、雨機、信心點；自動產生「一週重點」與底部「主要降雨窗口／分歧最大日」。</p></div><a class="imglink" href="img/card2_consensus.png"><img src="img/card2_consensus.png" loading="lazy" alt="綜合觀點看板"></a><a class="dl" href="img/card2_consensus.png">開啟原圖 ↗</a></div>
+    <div class="item"><div class="txt"><h3>預報 · 多家觀點版</h3><p>未來 5 天 × 8 家主要機構原始預報矩陣（不混合），頂列放紫色「綜合參考」方便對照，底部自動算出分歧最大與最一致的一天。</p></div><a class="imglink" href="img/card3_multi.png"><img src="img/card3_multi.png" loading="lazy" alt="多家觀點看板"></a><a class="dl" href="img/card3_multi.png">開啟原圖 ↗</a></div>
+  </div>
+
+  <h2>四、預設方案（回覆「全部採用」即可照此開工）</h2>
+  <ul class="todo">
+    <li><b>底部 4 分頁</b>：現在／逐時／預報／觀點；每頁鎖定一屏不捲動。</li>
+    <li><b>語言</b>：App 預設繁體中文；網站版維持英文並在子頁面模式共用版面（或另加 EN／繁中切換）。</li>
+    <li><b>多家觀點分享圖</b>：預設「未來 5 天 × 8 家主要機構」（ECMWF、GFS、ICON、UKMO、Météo-France、GEM、JMA、CMA）＋頂部綜合參考列。</li>
+    <li><b>綜合觀點分享圖</b>：預設「未來 7 天」加權綜合。</li>
+    <li><b>圖片規格</b>：1080 × 1350 PNG 深色系（淺色主題下也維持深色看板以統一品牌辨識，或改跟隨主題可指定）。</li>
+    <li><b>觀測對比頁</b>：App「觀點」分頁內預設看「預報觀點」，可一鍵切「即時觀測對比」。</li>
+  </ul>
+</div>
+</body>
+</html>

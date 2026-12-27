@@ -10,6 +10,7 @@ html.weather-native .app-shell {
   max-width: none;
   border-left: 0 !important;
   border-right: 0 !important;
+  height: 100vh;
   height: 100dvh;
 }
 

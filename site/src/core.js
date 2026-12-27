@@ -108,7 +108,7 @@ export function weightedQuantile(values, quantile) {
     accumulated += entry.weight;
     if (accumulated >= total * quantile) return entry.value;
   }
-  return entries.at(-1).value;
+  return entries[entries.length - 1].value;
 }
 
 export function weightedMean(values) {

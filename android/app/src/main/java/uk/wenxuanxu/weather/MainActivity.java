@@ -848,7 +848,7 @@ public class MainActivity extends Activity {
             + "    (document.head||document.documentElement).appendChild(st);"
             + "  }"
             + "};"
-            + "var notify=function(){if(window.WeatherNative){window.WeatherNative.onThemeChanged(document.documentElement.getAttribute('data-theme')||'dark');}};"
+            + "var notify=function(){if(window.WeatherNative&&document.documentElement){window.WeatherNative.onThemeChanged(document.documentElement.getAttribute('data-theme')||'dark');}};"
             + "var start=function(){apply();notify();"
             + "  if(!window.__weatherThemeObserver){window.__weatherThemeObserver=new MutationObserver(notify);"
             + "    window.__weatherThemeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}"

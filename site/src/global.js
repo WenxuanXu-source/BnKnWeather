@@ -263,7 +263,7 @@ function markerHtml(p) {
   // nameZh/nameTw flat fields that gazetteer entries do not carry).
   const lang = getLang();
   const c = p.city;
-  const name = lang === 'zh' ? (c.zh || c.en) : lang === 'tw' ? (c.tw || c.en) : (c.en || c.zh || c.tw);
+  const name = lang === 'zh' ? (c.zh || c.tw || c.en) : lang === 'tw' ? (c.tw || c.zh || c.en) : (c.en || c.zh || c.tw);
   const temp = dispTemp(p.temp);
   return `<div class="wx-temp-marker" title="${escapeAttr(name)}">
     <span class="wtm-t">${temp}</span><span class="wtm-n">${escapeHtml(name)}</span>

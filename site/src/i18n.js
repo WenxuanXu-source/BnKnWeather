@@ -67,7 +67,7 @@ const EN = {
   'method.p3verified': 'Local archive verification is active: {n} matched forecast days. Weights blend measured performance with conservative priors.',
   'method.p3idle': 'Initial weights are conservative editorial priors, not claimed accuracy scores. Return within 15 days to begin local verification.',
   'method.p4': 'The Ensemble chart plots each global model’s own daily forecast without smoothing distortion, and merges their streams into the gold consensus. Tap a model chip below the chart to isolate its line.',
-  'method.h4': 'Providers', 'method.small': 'Data from Open-Meteo, MET Norway, US NWS, Hong Kong Observatory and Environment Canada where applicable. Place search by Open-Meteo; reverse geocoding by BigDataCloud.',
+  'method.h4': 'Providers', 'method.small': 'Forecast data from Open-Meteo, MET Norway, US NWS, HKO and Environment Canada. Place search by Open-Meteo & Photon; reverse geocoding by Photon & BigDataCloud. Global map tiles by Esri; cloud imagery by NASA GIBS (NOAA VIIRS); precipitation radar by RainViewer.',
   'method.horizon': '{cc} · {d}d horizon',
   'sheet.foot': 'Wenxuan Xu Weather · weather.wenxuanxu.uk',
   'lang.label': 'Language', 'lang.en': 'English', 'lang.zh': '简体中文', 'lang.tw': '繁體中文',
@@ -143,7 +143,19 @@ const EN = {
   'poster.confidence': 'Confidence {p}%', 'poster.sources': '{n} sources · {f} families',
   'poster.generated': 'Generated {time}', 'poster.rain': 'Rain {p}%', 'poster.high': 'High', 'poster.low': 'Low',
   'poster.dailyHead': 'OUR CONSENSUS · DAY BY DAY', 'poster.now': 'Now',
-  'refresh.done': 'Weather updated from all available sources.'
+  'refresh.done': 'Weather updated from all available sources.',
+  'nav.global': 'Global',
+  'global.title': 'Global view', 'global.cloud': 'Clouds', 'global.rain': 'Rain',
+  'global.temp': 'Temps', 'global.sat': 'Satellite', 'global.labels': 'Names',
+  'global.reset': 'Reset view', 'global.locate': 'My location', 'global.locateNA': 'Location is unavailable.',
+  'global.opacity': 'Cloud opacity', 'global.speed': 'Speed', 'global.play': 'Play', 'global.pause': 'Pause',
+  'global.radarTime': 'Radar time', 'global.loading': 'Loading…', 'global.unavailable': 'The map is temporarily unavailable.',
+  'global.retry': 'Retry', 'global.cloudNA': 'Cloud imagery is unavailable right now.',
+  'global.rainNA': 'Precipitation radar is unavailable right now.', 'global.tempNA': 'City temperatures are unavailable right now.',
+  'global.tapHint': 'Tap the map to inspect the weather at any point',
+  'global.viewWeather': 'View weather', 'global.save': 'Save', 'global.saved': 'Saved', 'global.close': 'Close',
+  'global.feels': 'Feels like', 'global.wind': 'Wind', 'global.humidity': 'Humidity', 'global.updated': 'Updated',
+  'global.noData': 'No weather data for this point.', 'global.point': 'Selected point'
 };
 
 const ZH = {
@@ -175,7 +187,7 @@ const ZH = {
   'method.p3verified': '本地档案验证已启用：{n} 个匹配的预报日。权重将实测表现与保守先验混合。',
   'method.p3idle': '初始权重是保守的编辑先验，并非声称的准确率分数。15 天内再次访问即可开始本地验证。',
   'method.p4': '综合图逐日绘制每个全球模式自己的预报，不做平滑失真，并把各家溪流汇入金色综合线。点按图下方的模式标签可单独查看某一家。',
-  'method.h4': '数据机构', 'method.small': '数据来自 Open-Meteo、挪威气象局、美国 NWS、香港天文台与加拿大环境部（视适用情况）。地点搜索由 Open-Meteo 提供；反向地理编码由 BigDataCloud 提供。',
+  'method.h4': '数据机构', 'method.small': '预报数据来自 Open-Meteo、挪威气象局、美国 NWS、香港天文台与加拿大环境部。地点搜索由 Open-Meteo 与 Photon 提供；反向地理编码由 Photon 与 BigDataCloud 提供。全球地图瓦片由 Esri 提供；云图由 NASA GIBS（NOAA VIIRS）提供；降水雷达由 RainViewer 提供。',
   'method.horizon': '{cc} · {d} 天预报',
   'sheet.foot': '天气 · weather.wenxuanxu.uk',
   'lang.label': '语言', 'lang.en': 'English', 'lang.zh': '简体中文', 'lang.tw': '繁體中文',
@@ -251,7 +263,19 @@ const ZH = {
   'poster.confidence': '置信度 {p}%', 'poster.sources': '{n} 家来源 · {f} 个家族',
   'poster.generated': '生成于 {time}', 'poster.rain': '降水 {p}%', 'poster.high': '最高', 'poster.low': '最低',
   'poster.dailyHead': '本站综合 · 逐日罗列', 'poster.now': '现在',
-  'refresh.done': '已从所有可用来源更新天气。'
+  'refresh.done': '已从所有可用来源更新天气。',
+  'nav.global': '全球',
+  'global.title': '全球视图', 'global.cloud': '云图', 'global.rain': '降水',
+  'global.temp': '气温', 'global.sat': '卫星', 'global.labels': '地名',
+  'global.reset': '重置视图', 'global.locate': '我的位置', 'global.locateNA': '无法定位。',
+  'global.opacity': '云图透明度', 'global.speed': '速度', 'global.play': '播放', 'global.pause': '暂停',
+  'global.radarTime': '雷达时间', 'global.loading': '载入中…', 'global.unavailable': '地图暂不可用。',
+  'global.retry': '重试', 'global.cloudNA': '云图暂不可用。',
+  'global.rainNA': '降水雷达暂不可用。', 'global.tempNA': '城市气温暂不可用。',
+  'global.tapHint': '点击地图查看任意地点的天气',
+  'global.viewWeather': '查看天气', 'global.save': '收藏', 'global.saved': '已收藏', 'global.close': '关闭',
+  'global.feels': '体感', 'global.wind': '风速', 'global.humidity': '湿度', 'global.updated': '更新于',
+  'global.noData': '此地点暂无天气数据。', 'global.point': '选定地点'
 };
 
 const TW = {
@@ -283,7 +307,7 @@ const TW = {
   'method.p3verified': '本地檔案驗證已啟用：{n} 個匹配的預報日。權重將實測表現與保守先驗混合。',
   'method.p3idle': '初始權重是保守的編輯先驗，並非聲稱的準確率分數。15 天內再次訪問即可開始本地驗證。',
   'method.p4': '綜合圖逐日繪製每個全球模式自己的預報，不做平滑失真，並把各家溪流匯入金色綜合線。點按圖下方的模式標籤可單獨查看某一家。',
-  'method.h4': '數據機構', 'method.small': '數據來自 Open-Meteo、挪威氣象局、美國 NWS、香港天文台與加拿大環境部（視適用情況）。地點搜尋由 Open-Meteo 提供；反向地理編碼由 BigDataCloud 提供。',
+  'method.h4': '數據機構', 'method.small': '預報數據來自 Open-Meteo、挪威氣象局、美國 NWS、香港天文台與加拿大環境部。地點搜尋由 Open-Meteo 與 Photon 提供；反向地理編碼由 Photon 與 BigDataCloud 提供。全球地圖瓦片由 Esri 提供；雲圖由 NASA GIBS（NOAA VIIRS）提供；降水雷達由 RainViewer 提供。',
   'method.horizon': '{cc} · {d} 天預報',
   'sheet.foot': '天氣 · weather.wenxuanxu.uk',
   'lang.label': '語言', 'lang.en': 'English', 'lang.zh': '简体中文', 'lang.tw': '繁體中文',
@@ -359,7 +383,19 @@ const TW = {
   'poster.confidence': '置信度 {p}%', 'poster.sources': '{n} 家來源 · {f} 個家族',
   'poster.generated': '生成於 {time}', 'poster.rain': '降水 {p}%', 'poster.high': '最高', 'poster.low': '最低',
   'poster.dailyHead': '本站綜合 · 逐日羅列', 'poster.now': '現在',
-  'refresh.done': '已從所有可用來源更新天氣。'
+  'refresh.done': '已從所有可用來源更新天氣。',
+  'nav.global': '全球',
+  'global.title': '全球視圖', 'global.cloud': '雲圖', 'global.rain': '降水',
+  'global.temp': '氣溫', 'global.sat': '衛星', 'global.labels': '地名',
+  'global.reset': '重置視圖', 'global.locate': '我的位置', 'global.locateNA': '無法定位。',
+  'global.opacity': '雲圖透明度', 'global.speed': '速度', 'global.play': '播放', 'global.pause': '暫停',
+  'global.radarTime': '雷達時間', 'global.loading': '載入中…', 'global.unavailable': '地圖暫不可用。',
+  'global.retry': '重試', 'global.cloudNA': '雲圖暫不可用。',
+  'global.rainNA': '降水雷達暫不可用。', 'global.tempNA': '城市氣溫暫不可用。',
+  'global.tapHint': '點擊地圖查看任意地點的天氣',
+  'global.viewWeather': '查看天氣', 'global.save': '收藏', 'global.saved': '已收藏', 'global.close': '關閉',
+  'global.feels': '體感', 'global.wind': '風速', 'global.humidity': '濕度', 'global.updated': '更新於',
+  'global.noData': '此地點暫無天氣數據。', 'global.point': '選定地點'
 };
 
 const DICT = { en: EN, zh: ZH, tw: TW };

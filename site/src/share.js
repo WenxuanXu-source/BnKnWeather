@@ -7,10 +7,11 @@
 // read as one coherent artifact in any feed, in English, Simplified or Traditional Chinese.
 
 import { celsiusToDisplay, agreementLabel } from './core.js';
-import { monotonePath, polyPath, polyBand } from './ensemble.js?v=1.4.0';
+import { monotonePath, polyPath, polyBand } from './ensemble.js?v=1.5.0';
 // The ?v= suffix must match app.js exactly: a bare './i18n.js' would load a second
 // module instance with its own language state, leaving posters in the old language.
-import { t, loc, isZh, weekdayShort, monthDay, posterFonts, ensurePosterFonts, clockLabel } from './i18n.js?v=1.4.0';
+import { t, loc, isZh, getLang, weekdayShort, monthDay, posterFonts, ensurePosterFonts, clockLabel } from './i18n.js?v=1.5.0';
+import { displayName, displayRegion, displayCountry } from './places.js';
 
 const W = 1080, H = 1920, M = 64;
 const P = {
@@ -132,11 +133,12 @@ function drawLocation(ctx, data, fonts, y) {
   ctx.textAlign = 'left';
   setFont(ctx, 700, isZh() ? 72 : 64, 'display', fonts);
   ctx.fillStyle = P.text;
-  const name = data.location?.name || t('loc.selected');
+  const lang = getLang();
+  const name = displayName(data.location, lang) || t('loc.selected');
   ctx.fillText(name, M, y, W - 2 * M);
   setFont(ctx, 400, 30, 'body', fonts);
   ctx.fillStyle = P.muted;
-  const sub = [data.location?.region, data.location?.country].filter(Boolean).join(' · ');
+  const sub = displayRegion(data.location, lang) || displayCountry(data.location, lang);
   if (sub) ctx.fillText(sub, M, y + 46, W - 2 * M);
 }
 

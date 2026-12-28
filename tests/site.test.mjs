@@ -8,12 +8,12 @@ async function text(path) {
   return readFile(new URL(path, root), 'utf8');
 }
 
-test('site is a five-tab English weather application', async () => {
+test('site is a six-tab English weather application', async () => {
   const html = await text('index.html');
   assert.match(html, /<html lang="en"/);
   assert.match(html, /Wenxuan Xu Weather/);
   assert.match(html, /weather\.wenxuanxu\.uk/);
-  for (const view of ['now', 'hourly', 'forecast', 'ensemble', 'models']) {
+  for (const view of ['now', 'hourly', 'forecast', 'ensemble', 'models', 'global']) {
     assert.match(html, new RegExp(`data-view="${view}"`), `missing ${view} view`);
     assert.match(html, new RegExp(`data-tab="${view}"`), `missing ${view} tab`);
   }
@@ -50,8 +50,8 @@ test('android widget resources are wired up', async () => {
   assert.match(activity, /onWidgetData/);
   assert.doesNotMatch(activity, /目前/, 'native favorites strings are English now');
   const gradle = await readFile(new URL('../android/app/build.gradle.kts', import.meta.url), 'utf8');
-  assert.match(gradle, /versionName = "1\.4\.0"/);
-  assert.match(gradle, /versionCode = 5/);
+  assert.match(gradle, /versionName = "1\.5\.0"/);
+  assert.match(gradle, /versionCode = 6/);
 });
 
 test('future custom domain and Pages files are configured', async () => {
@@ -206,7 +206,9 @@ test('v1.3 share posters render both kinds and reach the native share/save bridg
 
 test('v1.3 widget follows the app language', async () => {
   const app = await text('src/app.js');
-  assert.match(app, /snapshot\.lang = getLang\(\)/);
+  assert.match(app, /const wlang = getLang\(\)/);
+  assert.match(app, /snapshot\.lang = wlang/);
+  assert.match(app, /snapshot\.name = displayName\(state\.location, wlang\)/);
   const loader = await readFile(new URL('../android/app/src/main/java/uk/wenxuanxu/weather/WidgetDataLoader.java', import.meta.url), 'utf8');
   assert.match(loader, /String lang, int days/);
   assert.match(loader, /describeZh/);
@@ -217,4 +219,146 @@ test('v1.3 widget follows the app language', async () => {
   assert.match(provider, /currentLang/);
   assert.match(provider, /未来 4 天/);
   assert.match(provider, /未來 4 天/);
+});
+
+/* ---------------- v1.5: Chinese search, bilingual place names, Global map ---------------- */
+
+test('v1.5 place-name conversion handles proper nouns and ambiguous chars', async () => {
+  const places = await import('../site/src/places.js');
+  await places.ensurePlaces();
+  assert.equal(places.normalizeTw('沈阳'), '瀋陽');
+  assert.equal(places.normalizeTw('硅谷'), '矽谷');
+  assert.equal(places.normalizeTw('台北'), '臺北');
+  assert.equal(places.normalizeTw('云南'), '雲南');
+  assert.equal(places.normalizeTw('哈尔滨'), '哈爾濱');
+  assert.equal(places.normalizeZh('瀋陽'), '沈阳');
+  assert.equal(places.normalizeZh('臺北'), '台北');
+  assert.equal(places.normalizeZh('倫敦'), '伦敦');
+  // Ambiguous place-name characters must NOT be blindly converted.
+  assert.equal(places.normalizeTw('曲阜'), '曲阜');
+  assert.equal(places.normalizeTw('台州'), '台州');
+  assert.equal(places.normalizeTw('乾隆'), '乾隆');
+  assert.equal(places.hasCjk('北京'), true);
+  assert.equal(places.hasCjk('London'), false);
+});
+
+test('v1.5 gazetteer search resolves Chinese, Traditional and English queries', async () => {
+  const places = await import('../site/src/places.js');
+  await places.ensurePlaces();
+  assert.ok(places.gazetteerSearch('北京', 'zh').some((e) => e.zh === '北京'));
+  assert.ok(places.gazetteerSearch('臺北', 'tw').some((e) => e.tw === '臺北市'));
+  assert.ok(places.gazetteerSearch('London', 'en').some((e) => e.en === 'London'));
+  // A foreign city searched by its Chinese name must resolve.
+  assert.ok(places.gazetteerSearch('纽约', 'zh').some((e) => e.en === 'New York'));
+  assert.ok(places.gazetteerSearch('东京', 'zh').some((e) => e.en === 'Tokyo'));
+  // makePlace fills every language variant from the gazetteer + country table.
+  const p = places.makePlace({ enName: 'London', cc: 'GB', lat: 51.5072, lon: -0.1276 }, 'tw');
+  assert.equal(p.nameZh, '伦敦');
+  assert.equal(p.nameTw, '倫敦');
+  assert.equal(p.countryZh, '英国');
+  assert.equal(p.countryTw, '英國');
+  assert.equal(places.displayName(p, 'zh'), '伦敦');
+  assert.equal(places.displayName(p, 'tw'), '倫敦');
+  assert.equal(places.displayName(p, 'en'), 'London');
+  assert.ok(places.majorCities().length >= 80, 'global temp markers need a substantial city set');
+});
+
+test('v1.5 search/reverse accept a language and use Chinese-capable geocoders', async () => {
+  const geo = await text('src/geocoding.js');
+  assert.match(geo, /export async function searchPlaces\(query, signal, lang = 'en'\)/);
+  assert.match(geo, /language: zhMode \? 'zh' : 'en'/);
+  assert.match(geo, /photon\.komoot\.io\/api/);
+  assert.match(geo, /photon\.komoot\.io\/reverse/);
+  assert.match(geo, /lang: 'zh'/);
+  assert.match(geo, /hasCjk\(text\)/);
+  const app = await text('src/app.js');
+  assert.match(app, /searchPlaces\(q, searchController\.signal, getLang\(\)\)/);
+  assert.match(app, /searchPlaces\(q, null, getLang\(\)\)/);
+  assert.match(app, /reversePlace\(coordinates\.latitude, coordinates\.longitude, getLang\(\)\)/);
+});
+
+test('v1.5 localized place names reach the bar, sidebar, favourites, widget and poster', async () => {
+  const app = await text('src/app.js');
+  assert.match(app, /from '\.\/places\.js'/);
+  assert.match(app, /el\('location-name'\)\.textContent = displayName\(loc, lang\)/);
+  assert.match(app, /function localizeLocation/);
+  assert.match(app, /function toggleSavePlace/);
+  assert.match(app, /function isSavedPlace/);
+  assert.match(app, /nameZh: loc\.nameZh/);
+  assert.match(app, /snapshot\.name = displayName\(state\.location, wlang\)/);
+  assert.match(app, /name: displayName\(state\.location, wlang\)/);
+  assert.match(app, /const fname = displayName\(f, lang\)/);
+  const share = await text('src/share.js');
+  assert.match(share, /from '\.\/places\.js'/);
+  assert.match(share, /displayName\(data\.location, lang\)/);
+  assert.match(share, /displayRegion\(data\.location, lang\)/);
+  const { STRINGS } = await import('../site/src/i18n.js');
+  assert.equal(STRINGS.en['nav.global'], 'Global');
+  assert.equal(STRINGS.zh['nav.global'], '全球');
+  assert.equal(STRINGS.tw['nav.global'], '全球');
+});
+
+test('v1.5 Global view is a real sixth tab wired into the app shell', async () => {
+  const html = await text('index.html');
+  assert.match(html, /id="view-global"/);
+  assert.match(html, /data-view="global"/);
+  assert.match(html, /data-tab="global"/);
+  assert.match(html, /data-nicon="globe"/);
+  for (const id of ['global-map', 'global-chips', 'global-tools', 'global-timeline', 'global-controlbar', 'global-card', 'global-status']) {
+    assert.match(html, new RegExp(`id="${id}"`), `missing #${id}`);
+  }
+  const app = await text('src/app.js');
+  assert.match(app, /from '\.\/global\.js\?v=1\.5\.0'/);
+  assert.match(app, /global: el\('view-global'\)/);
+  assert.match(app, /setGlobalHooks\(\{/);
+  assert.match(app, /onSelectLocation: \(locn\) => \{ setTab\('now'\); loadLocation\(locn\); \}/);
+  assert.match(app, /if \(state\.tab === 'global'\) \{ renderGlobal\(\); return; \}/);
+  assert.match(app, /suspendGlobal\(\)/);
+  const css = await text('styles.css');
+  assert.match(css, /grid-template-columns: repeat\(6, 1fr\)/);
+  assert.match(css, /\.global-map/);
+  assert.match(css, /\.gchip/);
+  assert.match(css, /\.wx-temp-marker/);
+  assert.match(css, /\.leaflet-control-attribution/);
+});
+
+test('v1.5 Global map uses Esri tiles, NASA GIBS clouds and RainViewer radar', async () => {
+  const global = await text('src/global.js');
+  assert.match(global, /server\.arcgisonline\.com/);
+  assert.match(global, /VIIRS_NOAA21_CorrectedReflectance_TrueColor/);
+  assert.match(global, /gibs\.earthdata\.nasa\.gov/);
+  assert.match(global, /api\.rainviewer\.com\/public\/weather-maps\.json/);
+  assert.match(global, /api\.open-meteo\.com\/v1\/forecast/);
+  assert.match(global, /export async function renderGlobal/);
+  assert.match(global, /export function suspendGlobal/);
+  assert.match(global, /L\.map\(/);
+  assert.match(global, /map\.on\('click'/);
+  // Graceful degradation: each remote layer has an unavailable path.
+  assert.match(global, /global\.cloudNA/);
+  assert.match(global, /global\.rainNA/);
+  assert.match(global, /global\.tempNA/);
+  assert.match(global, /global-fallback/);
+});
+
+test('v1.5 Leaflet is bundled locally (no CDN) with its license and marker images', async () => {
+  const js = await readFile(new URL('vendor/leaflet/dist/leaflet.js', root));
+  assert.ok(js.length > 100000, 'leaflet.js must be the real library');
+  assert.match(js.toString('utf8').slice(0, 200), /Leaflet 1\.9\.4/);
+  await readFile(new URL('vendor/leaflet/dist/leaflet.css', root));
+  const license = await readFile(new URL('vendor/leaflet/LICENSE', root), 'utf8');
+  assert.match(license, /Vladimir Agafonkin/);
+  assert.match(license, /Redistribution and use/);
+  for (const img of ['layers.png', 'layers-2x.png', 'marker-icon.png', 'marker-icon-2x.png', 'marker-shadow.png']) {
+    await readFile(new URL(`vendor/leaflet/dist/images/${img}`, root));
+  }
+  const global = await text('src/global.js');
+  assert.match(global, /vendor\/leaflet\/dist\/leaflet\.js\?v=1\.5\.0/);
+  assert.doesNotMatch(global, /unpkg\.com|cdnjs|jsdelivr/, 'Leaflet must not be pulled from a CDN');
+});
+
+test('v1.5 globe and cloud icons exist for the nav and layer chips', async () => {
+  const icons = await text('src/icons.js');
+  assert.match(icons, /globe: '/);
+  assert.match(icons, /cloud: '/);
+  assert.match(icons, /chart: '/);
 });

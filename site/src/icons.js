@@ -27,7 +27,10 @@ const paths = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   widget: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M3.5 10h17M10 10v10.5"/>',
   share: '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 10.8 7.2-4.2M8.4 13.2l7.2 4.2"/>',
-  download: '<path d="M12 3v11m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>'
+  download: '<path d="M12 3v11m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 4 5.8 4 9s-1.4 6.3-4 9c-2.6-2.7-4-5.8-4-9s1.4-6.3 4-9Z"/>',
+  cloud: '<path d="M7 18h10.5a4.2 4.2 0 0 0 .4-8.4A6 6 0 0 0 6.6 8.6a4.6 4.6 0 0 0 .4 9.4Z"/>',
+  chart: '<path d="M4 19V5M4 19h16"/><path d="m7 15 3.5-4 3 2.5L20 7"/>'
 };
 
 export function uiIcon(name, className = '') {

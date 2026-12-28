@@ -7,19 +7,24 @@ import {
 import { bestHourlySource, getForecastSources } from './weather.js';
 import { loadGlobalCalibration, rememberForecasts, verifyStoredForecasts } from './calibration.js';
 import { browserLocation, locationFromUrl, reversePlace, savedLocation, saveLocation, searchPlaces, updateLocationUrl } from './geocoding.js';
-import { escapeHtml, uiIcon, weatherIcon, brandLogoSvg } from './icons.js?v=1.4.0';
+import { ensurePlaces, displayName, displayRegion, displayCountry, enrichLocation } from './places.js';
+import { setGlobalHooks, renderGlobal, suspendGlobal, resizeGlobal } from './global.js?v=1.5.0';
+import { escapeHtml, uiIcon, weatherIcon, brandLogoSvg } from './icons.js?v=1.5.0';
 import {
   buildModelSeries, buildWidgetSnapshot, chipName, fmtMD,
   monotonePath, polyBand, polyPath, shortDesc, specialDayTag, tableName
-} from './ensemble.js?v=1.4.0';
+} from './ensemble.js?v=1.5.0';
 import {
   t, loc, isZh, getLang, setLang, applyLangAttr,
   weekdayShort, weekdayLong, monthDay, localTimeLabel, clockLabel
-} from './i18n.js?v=1.4.0';
-import { renderPoster, posterBlob, posterFilename } from './share.js?v=1.4.0';
+} from './i18n.js?v=1.5.0';
+import { renderPoster, posterBlob, posterFilename } from './share.js?v=1.5.0';
 
 const DEFAULT_LOCATION = {
   id: 'london', name: 'London', region: 'England, United Kingdom', country: 'United Kingdom', countryCode: 'GB',
+  nameEn: 'London', nameZh: '伦敦', nameTw: '倫敦',
+  regionEn: 'England, United Kingdom', regionZh: '英格兰, 英国', regionTw: '英格蘭, 英國',
+  countryEn: 'United Kingdom', countryZh: '英国', countryTw: '英國',
   latitude: 51.5072, longitude: -0.1276, timeZone: 'Europe/London'
 };
 const WEB_FAV_KEY = 'wx-web-fav-v1';
@@ -55,7 +60,7 @@ const state = {
 const el = (id) => document.getElementById(id);
 const views = {
   now: el('view-now'), hourly: el('view-hourly'), forecast: el('view-forecast'),
-  ensemble: el('view-ensemble'), models: el('view-models')
+  ensemble: el('view-ensemble'), models: el('view-models'), global: el('view-global')
 };
 
 function readSetting(key, fallback) {
@@ -116,7 +121,7 @@ function switchLang(lang) {
   seedChrome();
   renderProviderList();
   renderCalibrationText();
-  renderLocationBar();
+  localizeLocation(state.location);
   renderAll();
   syncStarState();
   if (sidebarOpen()) renderSidebar();
@@ -133,7 +138,9 @@ function setTheme(theme) {
   writeSetting('wx-theme', theme);
   el('theme-toggle').innerHTML = uiIcon(theme === 'dark' ? 'sun' : 'moon');
   el('theme-toggle').setAttribute('aria-label', theme === 'dark' ? t('theme.toLight') : t('theme.toDark'));
-  if (state.sources.length) { renderActive(); pushWidgetSnapshot(); }
+  if (state.tab === 'global') renderGlobal();
+  else if (state.sources.length) renderActive();
+  if (state.sources.length) pushWidgetSnapshot();
 }
 
 let toastTimer = null;
@@ -188,12 +195,7 @@ function seedChrome() {
   el('sidebar-locate').innerHTML = `${uiIcon('pin')} ${t('sheet.locate')}`;
   el('sidebar-search').innerHTML = `${uiIcon('search')} ${t('sidebar.search')}`;
   document.querySelectorAll('[data-close]').forEach((b) => { b.innerHTML = uiIcon('close'); });
-  document.querySelectorAll('[data-nicon]').forEach((span) => {
-    const name = span.dataset.nicon;
-    span.innerHTML = name === 'chart'
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 3 6-8 3 3"/><circle cx="18" cy="6" r="2.4" fill="currentColor" stroke="none"/></svg>'
-      : uiIcon(name);
-  });
+  document.querySelectorAll('[data-nicon]').forEach((span) => { span.innerHTML = uiIcon(span.dataset.nicon); });
   syncStarState();
 }
 
@@ -214,7 +216,7 @@ async function initialise() {
   let location;
   try {
     const coordinates = await browserLocation();
-    try { location = await reversePlace(coordinates.latitude, coordinates.longitude); }
+    try { location = await reversePlace(coordinates.latitude, coordinates.longitude, getLang()); }
     catch { location = { ...coordinates, id: 'current', name: t('loading.your'), region: '', country: '', countryCode: '', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }; }
   } catch {
     location = savedLocation() || DEFAULT_LOCATION;
@@ -226,12 +228,13 @@ async function initialise() {
 async function loadLocation(location, calibrationPromise) {
   const token = ++state.loadToken;
   state.location = location;
+  localizeLocation(location);
   state.selectedDay = Math.min(state.selectedDay, 15);
   state.ensDay = Math.min(state.ensDay, state.ensDays - 1);
   saveLocation(location);
   updateLocationUrl(location);
   renderLocationBar();
-  setLoading(true, t('loading.for', { name: location.name }), t('loading.comparing'));
+  setLoading(true, t('loading.for', { name: displayName(location, getLang()) || location.name }), t('loading.comparing'));
   el('notice').hidden = true;
   try {
     const [forecast, globalCalibration] = await Promise.all([
@@ -297,27 +300,51 @@ async function refresh() {
 
 /* ---------------- location bar, tabs ---------------- */
 
+// Re-localize a location's display fields for the active language. Reads the flat
+// en/zh/tw variants synchronously; legacy places saved before v1.5 are enriched
+// from the gazetteer in the background (Chinese modes) and the bar re-rendered.
+function localizeLocation(locn) {
+  if (!locn) return;
+  const lang = getLang();
+  locn.name = displayName(locn, lang) || locn.name || '';
+  locn.region = displayRegion(locn, lang) || locn.region || '';
+  locn.country = displayCountry(locn, lang) || locn.country || '';
+  if (isZh() && !locn.nameZh && !locn.nameTw) {
+    enrichLocation(locn, lang).then(() => {
+      if (state.location === locn) {
+        renderLocationBar();
+        if (sidebarOpen()) renderSidebar();
+        pushWidgetSnapshot();
+      }
+    }).catch(() => { /* gazetteer optional */ });
+  }
+}
+
 function renderLocationBar() {
   const loc = state.location;
   if (!loc) return;
-  el('location-name').textContent = loc.name || t('loc.selected');
+  const lang = getLang();
+  el('location-name').textContent = displayName(loc, lang) || t('loc.selected');
   const newest = state.sources.length
     ? Math.max(...state.sources.map((s) => new Date(s.fetchedAt).getTime()).filter(Number.isFinite))
     : null;
   const updated = newest ? clockLabel(loc.timeZone, new Date(newest)) : null;
-  const parts = [loc.country || loc.region, t('loc.local', { time: clockLabel(loc.timeZone) })];
+  const parts = [displayCountry(loc, lang) || displayRegion(loc, lang), t('loc.local', { time: clockLabel(loc.timeZone) })];
   if (updated) parts.push(t('loc.updated', { time: updated }) + (state.cached ? t('loc.cached') : ''));
   el('location-meta').textContent = parts.filter(Boolean).join(' · ');
 }
 
 function setTab(tab, initial = false) {
+  const prev = state.tab;
   state.tab = tab;
   document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
   Object.entries(views).forEach(([key, view]) => { view.hidden = key !== tab; });
+  if (prev === 'global' && tab !== 'global') suspendGlobal();
   if (!initial) renderActive();
 }
 
 function renderActive() {
+  if (state.tab === 'global') { renderGlobal(); return; }
   if (!state.sources.length) return;
   const renderers = { now: renderNow, hourly: renderHourly, forecast: renderForecast, ensemble: renderEnsemble, models: renderModels };
   renderers[state.tab]?.();
@@ -1050,15 +1077,7 @@ function favoriteList() {
   return state.webFavs;
 }
 
-function isCurrentSaved() {
-  const loc = state.location;
-  if (!loc) return false;
-  const bridge = native();
-  if (bridge?.isFavorite) {
-    try { return !!bridge.isFavorite(loc.latitude, loc.longitude); } catch { return false; }
-  }
-  return state.webFavs.some((f) => Math.abs(f.latitude - loc.latitude) < 0.02 && Math.abs(f.longitude - loc.longitude) < 0.02);
-}
+function isCurrentSaved() { return isSavedPlace(state.location); }
 
 function renderSidebar() {
   const saveBtn = el('sidebar-save');
@@ -1073,21 +1092,34 @@ function renderSidebar() {
     return;
   }
   const cur = state.location;
+  const lang = getLang();
   list.innerHTML = favs.map((f, i) => {
     const cached = state.placeCache[cacheKey(f)];
     const isCur = cur && Math.abs(f.latitude - cur.latitude) < 0.02 && Math.abs(f.longitude - cur.longitude) < 0.02;
-    const sub = [f.region, f.country].filter(Boolean).join(' · ');
+    const fname = displayName(f, lang) || t('loc.selected');
+    const sub = displayRegion(f, lang) || displayCountry(f, lang);
     const temp = cached && Number.isFinite(cached.temp) ? tDisp(cached.temp) : '';
     return `<div class="sb-item ${isCur ? 'on' : ''}">
       <button class="sb-open" type="button" data-sbopen="${i}">
         <span class="sb-ic">${cached ? weatherIcon(cached.code) : uiIcon('pin')}</span>
-        <span class="sb-txt"><b>${escapeHtml(f.name || t('loc.selected'))}</b><small>${escapeHtml(sub || `${Number(f.latitude).toFixed(2)}, ${Number(f.longitude).toFixed(2)}`)}</small></span>
+        <span class="sb-txt"><b>${escapeHtml(fname)}</b><small>${escapeHtml(sub || `${Number(f.latitude).toFixed(2)}, ${Number(f.longitude).toFixed(2)}`)}</small></span>
         ${temp ? `<span class="sb-temp">${temp}</span>` : ''}
         ${isCur ? `<span class="sb-tag">${t('sidebar.current')}</span>` : ''}
       </button>
-      <button class="sb-del" type="button" data-sbdel="${i}" aria-label="${escapeHtml(t('sidebar.removeAria', { name: f.name || '' }))}">✕</button>
+      <button class="sb-del" type="button" data-sbdel="${i}" aria-label="${escapeHtml(t('sidebar.removeAria', { name: fname }))}">✕</button>
     </div>`;
   }).join('');
+  // Legacy favourites saved before v1.5 carry no Chinese variants — enrich them
+  // from the gazetteer in Chinese modes, then re-render once (idempotent).
+  if (isZh()) {
+    const missing = favs.filter((f) => !f.nameZh && !f.nameTw);
+    if (missing.length) {
+      Promise.all(missing.map((f) => enrichLocation(f, lang).catch(() => {}))).then(() => {
+        if (!native()?.getFavorites) writeWebFavs();
+        if (sidebarOpen()) renderSidebar();
+      });
+    }
+  }
   list.querySelectorAll('[data-sbopen]').forEach((b) => b.addEventListener('click', () => {
     const place = favs[Number(b.dataset.sbopen)];
     closeSidebar();
@@ -1109,34 +1141,53 @@ function removeFavorite(place) {
     const idx = state.webFavs.findIndex((f) => Math.abs(f.latitude - place.latitude) < 0.02 && Math.abs(f.longitude - place.longitude) < 0.02);
     if (idx >= 0) { state.webFavs.splice(idx, 1); writeWebFavs(); }
   }
-  showToast(t('sidebar.removed', { name: place.name || t('loc.selected') }));
+  showToast(t('sidebar.removed', { name: displayName(place, getLang()) || t('loc.selected') }));
 }
 
-function toggleSaveCurrent() {
-  const loc = state.location;
+function isSavedPlace(loc) {
+  if (!loc) return false;
+  const bridge = native();
+  if (bridge?.isFavorite) {
+    try { return !!bridge.isFavorite(loc.latitude, loc.longitude); } catch { return false; }
+  }
+  return state.webFavs.some((f) => Math.abs(f.latitude - loc.latitude) < 0.02 && Math.abs(f.longitude - loc.longitude) < 0.02);
+}
+
+// Generic save/un-save used by both the top-bar star (current place) and the
+// Global-view point card. Stores every language variant so favourites stay
+// bilingual across language switches and on the native bridge.
+function toggleSavePlace(loc) {
   if (!loc) { showToast(t('fav.notReady')); return; }
   const bridge = native();
-  const saved = isCurrentSaved();
-  if (saved) {
+  const lang = getLang();
+  const name = displayName(loc, lang) || t('loc.selected');
+  const region = displayRegion(loc, lang) || '';
+  const country = displayCountry(loc, lang) || '';
+  if (isSavedPlace(loc)) {
     removeFavorite(loc);
   } else if (bridge?.addFavorite) {
     try {
       bridge.addFavorite(JSON.stringify({
         id: loc.id || `${loc.latitude.toFixed(3)},${loc.longitude.toFixed(3)}`,
-        name: loc.name || '', region: loc.region || '', country: loc.country || '',
+        name, region, country,
+        nameEn: loc.nameEn || '', nameZh: loc.nameZh || '', nameTw: loc.nameTw || '',
+        regionEn: loc.regionEn || '', regionZh: loc.regionZh || '', regionTw: loc.regionTw || '',
+        countryEn: loc.countryEn || '', countryZh: loc.countryZh || '', countryTw: loc.countryTw || '',
         countryCode: loc.countryCode || '', latitude: loc.latitude, longitude: loc.longitude,
         timeZone: loc.timeZone || ''
       }));
-      showToast(t('sidebar.saved', { name: loc.name || t('loc.selected') }));
+      showToast(t('sidebar.saved', { name }));
     } catch { showToast(t('fav.notReady')); }
   } else {
-    state.webFavs.unshift({ ...loc });
+    state.webFavs.unshift({ ...loc, name, region, country });
     writeWebFavs();
-    showToast(t('sidebar.saved', { name: loc.name || t('loc.selected') }));
+    showToast(t('sidebar.saved', { name }));
   }
   renderSidebar();
   syncStarState();
 }
+
+function toggleSaveCurrent() { toggleSavePlace(state.location); }
 
 function syncStarState() {
   const btn = el('fav-toggle');
@@ -1175,12 +1226,15 @@ function pushWidgetSnapshot() {
       dark: document.documentElement.dataset.theme !== 'light'
     });
     if (!snapshot) return;
-    snapshot.region = state.location.region || '';
+    const wlang = getLang();
+    snapshot.name = displayName(state.location, wlang) || snapshot.name;
+    snapshot.region = displayRegion(state.location, wlang) || '';
+    snapshot.country = displayCountry(state.location, wlang) || '';
     snapshot.countryCode = state.location.countryCode || '';
     snapshot.latitude = state.location.latitude;
     snapshot.longitude = state.location.longitude;
     snapshot.timeZone = state.location.timeZone || 'UTC';
-    snapshot.lang = getLang();
+    snapshot.lang = wlang;
     if (isZh()) {
       snapshot.cond = loc(snapshot.cond);
       snapshot.agree = loc(snapshot.agree);
@@ -1191,10 +1245,11 @@ function pushWidgetSnapshot() {
     state.lastWidgetPush = json;
     bridge.onWidgetData(json);
     bridge.onLocationChanged?.(JSON.stringify({
-      name: state.location.name, country: state.location.country || '',
+      name: displayName(state.location, wlang), region: displayRegion(state.location, wlang) || '',
+      country: displayCountry(state.location, wlang) || '',
       latitude: state.location.latitude, longitude: state.location.longitude,
       timeZone: state.location.timeZone || 'UTC', unit: state.unit,
-      lang: getLang(),
+      lang: wlang,
       dark: document.documentElement.dataset.theme !== 'light'
     }));
   } catch { /* widget sync is best-effort */ }
@@ -1395,9 +1450,9 @@ function bindEvents() {
       box.hidden = false;
       box.innerHTML = `<p class="search-empty">${t('search.searching')}</p>`;
       try {
-        results = await searchPlaces(q, searchController.signal);
+        results = await searchPlaces(q, searchController.signal, getLang());
         box.innerHTML = results.length
-          ? results.map((p, i) => `<button class="search-result" type="button" data-r="${i}">${uiIcon('pin')}<span><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(p.region || p.country)}</small></span><em>${escapeHtml(p.countryCode)}</em></button>`).join('')
+          ? results.map((p, i) => `<button class="search-result" type="button" data-r="${i}">${uiIcon('pin')}<span><strong>${escapeHtml(displayName(p, getLang()))}</strong><small>${escapeHtml(displayRegion(p, getLang()) || displayCountry(p, getLang()))}</small></span><em>${escapeHtml(p.countryCode)}</em></button>`).join('')
           : `<p class="search-empty">${t('search.none')}</p>`;
         box.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => {
           const place = results[Number(b.dataset.r)];
@@ -1416,7 +1471,7 @@ function bindEvents() {
     const q = input.value.trim();
     if (!q) return;
     try {
-      const r = await searchPlaces(q);
+      const r = await searchPlaces(q, null, getLang());
       if (r[0]) { closeSheets(); input.value = ''; box.hidden = true; loadLocation(r[0]); }
       else showNotice(t('search.noMatch', { q }), 'error');
     } catch { showNotice(t('search.unavailableShort'), 'error'); }
@@ -1432,6 +1487,15 @@ function bindEvents() {
     if (state.tab !== 'now') { setTab('now'); return true; }
     return false;
   };
+
+  // v1.5 Global view: wire the point card to the app's location + favourites flow.
+  setGlobalHooks({
+    onSelectLocation: (locn) => { setTab('now'); loadLocation(locn); },
+    onToggleSave: (locn) => toggleSavePlace(locn),
+    isSaved: (locn) => isSavedPlace(locn)
+  });
+  globalThis.addEventListener('resize', () => { if (state.tab === 'global') resizeGlobal(); });
+  globalThis.addEventListener('orientationchange', () => { if (state.tab === 'global') setTimeout(resizeGlobal, 220); });
 }
 
 async function locateMe() {
@@ -1440,7 +1504,7 @@ async function locateMe() {
   try {
     const coordinates = await browserLocation();
     let location;
-    try { location = await reversePlace(coordinates.latitude, coordinates.longitude); }
+    try { location = await reversePlace(coordinates.latitude, coordinates.longitude, getLang()); }
     catch { location = { ...coordinates, id: 'current', name: t('loading.your'), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }; }
     await loadLocation(location);
   } catch (error) {

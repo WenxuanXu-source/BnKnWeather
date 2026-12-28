@@ -118,7 +118,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .unit-pill button[aria-pressed="true"] { background: var(--purple); color: var(--on-accent); }
 
 /* Bottom nav */
-.bottomnav { height: 64px; flex: none; background: var(--nav-bg); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); position: relative; z-index: 5; }
+.bottomnav { height: 64px; flex: none; background: var(--nav-bg); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(6, 1fr); position: relative; z-index: 5; }
 .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; color: var(--faint); position: relative; background: none; border: 0; padding: 0; font-family: var(--serif); }
 .nav-item .ni-ic { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; }
 .nav-item .ni-ic svg { width: 21px; height: 21px; }
@@ -585,4 +585,139 @@ html[data-theme="light"] .poster-loading { background: rgba(244, 241, 235, .7); 
   .ibtn svg { width: 17px; height: 17px; }
   .brand-name { font-size: 20px; }
   .brand { gap: 7px; }
+  /* Six tabs on a 360px phone: shrink labels/icons so none clip. */
+  .nav-item { font-size: 10px; gap: 3px; }
+  .nav-item .ni-ic { width: 20px; height: 20px; }
+  .nav-item .ni-ic svg { width: 19px; height: 19px; }
+}
+
+/* ================= v1.5: Global map view (6th tab) ================= */
+.global-view { display: block; position: relative; padding: 0; gap: 0; }
+.global-map {
+  position: absolute; inset: 0; z-index: 1; border-radius: 18px; overflow: hidden;
+  border: 1px solid var(--line); background: var(--bg2); box-shadow: inset 0 0 40px rgba(0, 0, 0, .25);
+}
+.leaflet-container { background: var(--bg2); font-family: var(--serif); }
+.leaflet-container img.leaflet-tile { mix-blend-mode: normal; }
+/* Esri dark basemap already matches the cold-ink palette; nudge label tiles to read over clouds. */
+.wx-label-tiles { filter: saturate(.9); }
+
+/* Layer chips — top-left, wrap so every toggle stays visible on narrow phones. */
+.global-chips { position: absolute; top: 9px; left: 9px; right: 54px; z-index: 12; display: flex; flex-wrap: wrap; gap: 5px; pointer-events: none; }
+.gchip {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
+  border-radius: 999px; font-size: 10.5px; font-weight: 600; font-family: var(--serif);
+  background: var(--card); border: 1px solid var(--line); color: var(--muted);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .28); transition: background .15s, color .15s, box-shadow .15s, opacity .15s;
+}
+.gchip .ui-icon { width: 13px; height: 13px; flex: none; }
+.gchip.on { background: var(--purple); color: var(--on-accent); border-color: var(--purple); box-shadow: 0 0 0 1px rgba(233, 196, 106, .55), 0 2px 12px rgba(154, 107, 255, .45); }
+.gchip.on .ui-icon { color: var(--gold); }
+.gchip.na { opacity: .42; }
+.gchip:disabled { cursor: default; }
+.gchip:not(:disabled):active { transform: scale(.95); }
+
+/* Reset / locate tools — top-right column, always reachable. */
+.global-tools { position: absolute; top: 9px; right: 9px; z-index: 12; display: flex; flex-direction: column; gap: 6px; }
+.gtool {
+  width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  background: var(--card); border: 1px solid var(--line); color: var(--lav); box-shadow: 0 2px 10px rgba(0, 0, 0, .3);
+}
+.gtool .ui-icon { width: 18px; height: 18px; }
+.gtool:active { background: var(--ibtn-bg); color: var(--purple); transform: scale(.94); }
+
+/* Bottom dock (radar timeline OR cloud-opacity / tap hint) — clears the zoom column + attribution strip. */
+.global-timeline, .global-controlbar {
+  position: absolute; left: 9px; right: 52px; bottom: 26px; z-index: 13;
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  background: var(--bg2); border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 6px 22px rgba(0, 0, 0, .38);
+}
+.gt-play { width: 30px; height: 30px; flex: none; border-radius: 9px; border: 0; background: var(--purple); color: var(--on-accent); font-size: 12px; display: flex; align-items: center; justify-content: center; line-height: 1; }
+.gt-play:active { transform: scale(.93); }
+.gt-time { font-size: 11.5px; font-weight: 700; color: var(--gold-label); flex: none; min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+.gt-speed { appearance: none; -webkit-appearance: none; flex: none; background: var(--card2); border: 1px solid var(--line); color: var(--lav); border-radius: 8px; font-size: 11px; font-weight: 700; padding: 4px 6px; font-family: var(--serif); cursor: pointer; }
+.gcb-label { font-size: 11.5px; color: var(--muted); flex: none; white-space: nowrap; }
+.gcb-val { font-size: 11.5px; font-weight: 700; color: var(--gold-label); flex: none; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.gcb-hint { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); font-style: italic; line-height: 1.35; }
+.gcb-hint .ui-icon { width: 14px; height: 14px; flex: none; color: var(--lav); }
+
+/* Palette-derived range sliders (radar scrub + cloud opacity). */
+.gt-slider, .gcb-slider { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 5px; border-radius: 5px; background: var(--track-bg); outline: none; cursor: pointer; }
+.gt-slider::-webkit-slider-thumb, .gcb-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 15px; height: 15px; border-radius: 50%; background: var(--purple); border: 2px solid var(--bg2); box-shadow: 0 0 7px rgba(154, 107, 255, .55); cursor: pointer; }
+.gt-slider::-moz-range-thumb, .gcb-slider::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--purple); border: 2px solid var(--bg2); box-shadow: 0 0 7px rgba(154, 107, 255, .55); cursor: pointer; }
+.gt-slider::-moz-range-track, .gcb-slider::-moz-range-track { height: 5px; border-radius: 5px; background: var(--track-bg); }
+
+/* Point-inspection card — floats above the dock, leaves the zoom column clear. */
+.global-card {
+  position: absolute; left: 9px; right: 52px; bottom: 26px; z-index: 16;
+  background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; padding: 12px 13px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, .5); animation: gc-in .2s ease;
+}
+@keyframes gc-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.gc-close { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 9px; border: 0; background: var(--card2); color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.gc-close .ui-icon { width: 14px; height: 14px; }
+.gc-close:active { color: var(--purple); }
+.gc-head { display: flex; align-items: center; gap: 10px; padding-right: 30px; }
+.gc-ic { width: 40px; height: 40px; flex: none; display: flex; align-items: center; justify-content: center; }
+.gc-ic .weather-icon { width: 40px; height: 40px; }
+.gc-ic .ui-icon { width: 24px; height: 24px; color: var(--lav); }
+.gc-titles { flex: 1; min-width: 0; }
+.gc-name { display: block; font-size: 17px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-region { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gc-temp { font-size: 30px; font-weight: 600; color: var(--gold-label); flex: none; letter-spacing: -1px; line-height: 1; }
+.gc-cond { font-size: 13.5px; color: var(--lav); font-style: italic; margin-top: 8px; }
+.gc-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 11.5px; color: var(--muted); }
+.gc-stats b { color: var(--text); font-weight: 700; }
+.gc-actions { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-top: 11px; }
+.gc-actions .primary-btn, .gc-actions .sheet-btn { height: 38px; font-size: 13px; }
+.gc-save.is-saved { color: var(--gold-label); border-color: rgba(233, 196, 106, .45); background: var(--gold-badge-bg); }
+.gc-updated { font-size: 10.5px; color: var(--faint); font-style: italic; margin-top: 8px; text-align: right; }
+.gc-loading { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--muted); padding: 4px 2px; }
+.gc-spin { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--track-bg); border-top-color: var(--purple); animation: gc-spin .8s linear infinite; }
+@keyframes gc-spin { to { transform: rotate(360deg); } }
+
+/* Transient layer-status note. */
+.global-status {
+  position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 19; max-width: calc(100% - 70px);
+  background: var(--card2); border: 1px solid var(--purple); color: var(--text); border-radius: 999px;
+  padding: 8px 14px; font-size: 11.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Live city-temperature markers (Leaflet divIcon). */
+.wx-temp-divicon { background: none !important; border: none !important; }
+.wx-temp-marker { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; }
+.wtm-t { font-size: 13px; font-weight: 700; color: var(--gold-label); background: var(--card); border: 1px solid rgba(233, 196, 106, .5); border-radius: 8px; padding: 1px 6px; line-height: 1.35; box-shadow: 0 2px 7px rgba(0, 0, 0, .45); white-space: nowrap; }
+.wtm-n { font-size: 9.5px; color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0 4px; max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.wx-temp-marker:hover .wtm-t { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(233, 196, 106, .3), 0 2px 8px rgba(0, 0, 0, .5); }
+
+/* Leaflet controls recoloured to the app palette. */
+.leaflet-bar { border: 1px solid var(--line) !important; border-radius: 11px !important; overflow: hidden; box-shadow: 0 2px 12px rgba(0, 0, 0, .35) !important; }
+.leaflet-bar a, .leaflet-bar a:hover { width: 32px; height: 32px; line-height: 32px; background: var(--card); color: var(--lav); border-bottom: 1px solid var(--line); font-size: 18px; }
+.leaflet-bar a:last-child { border-bottom: none; }
+.leaflet-bar a:hover { background: var(--ibtn-bg); color: var(--purple); }
+.leaflet-bar a.leaflet-disabled { background: var(--card2); color: var(--faint); }
+.leaflet-control-attribution { background: rgba(10, 10, 12, .72) !important; color: var(--faint) !important; font-size: 9px !important; padding: 2px 6px !important; border-radius: 8px 0 0 0; }
+.leaflet-control-attribution a { color: var(--lav) !important; }
+html[data-theme="light"] .leaflet-control-attribution { background: rgba(250, 248, 244, .82) !important; }
+.leaflet-right .leaflet-control-zoom { margin-right: 10px; margin-bottom: 4px; }
+
+/* Graceful fallback when Leaflet/tiles cannot load. */
+.global-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 26px; background: var(--bg2); color: var(--muted); border-radius: 18px; }
+.global-fallback p { font-size: 14px; line-height: 1.6; max-width: 280px; }
+
+/* Chinese typography for the global card + markers. */
+html:is([data-lang="zh"], [data-lang="tw"]) .gc-name { font-family: var(--kai); letter-spacing: .5px; }
+html:is([data-lang="zh"], [data-lang="tw"]) .gc-cond,
+html:is([data-lang="zh"], [data-lang="tw"]) .gcb-hint,
+html:is([data-lang="zh"], [data-lang="tw"]) .gc-updated { font-style: normal; }
+
+/* Compact phones: tighten the global overlays so the map keeps breathing room. */
+@media (max-height: 855px) {
+  .global-card { padding: 10px 11px; }
+  .gc-temp { font-size: 26px; }
+  .gc-name { font-size: 15.5px; }
+  .gc-ic, .gc-ic .weather-icon { width: 34px; height: 34px; }
+  .gc-actions .primary-btn, .gc-actions .sheet-btn { height: 35px; font-size: 12.5px; }
+  .gtool { width: 33px; height: 33px; border-radius: 11px; }
+  .gchip { font-size: 10px; padding: 3px 7px; }
 }

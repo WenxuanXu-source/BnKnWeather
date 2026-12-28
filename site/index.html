@@ -27,8 +27,8 @@
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"WebApplication","name":"Wenxuan Xu Weather","url":"https://weather.wenxuanxu.uk/","applicationCategory":"WeatherApplication","operatingSystem":"Any","inLanguage":"en","description":"Current weather and a 16-day multi-source weather forecast with transparent consensus analysis and an Ensemble fit chart."}
   </script>
-  <link rel="stylesheet" href="styles.css?v=1.4.0">
-  <script type="module" src="src/app.js?v=1.4.0"></script>
+  <link rel="stylesheet" href="styles.css?v=1.5.0">
+  <script type="module" src="src/app.js?v=1.5.0"></script>
 </head>
 <body>
   <div class="app-shell" id="app-shell">
@@ -67,6 +67,15 @@
       <section class="tabview" id="view-forecast" data-view="forecast" aria-label="Forecast" data-i18n-aria="nav.forecast" hidden></section>
       <section class="tabview" id="view-ensemble" data-view="ensemble" aria-label="Ensemble" data-i18n-aria="nav.ensemble" hidden></section>
       <section class="tabview" id="view-models" data-view="models" aria-label="Models" data-i18n-aria="nav.models" hidden></section>
+      <section class="tabview global-view" id="view-global" data-view="global" aria-label="Global" data-i18n-aria="nav.global" hidden>
+        <div class="global-map" id="global-map"></div>
+        <div class="global-chips" id="global-chips"></div>
+        <div class="global-tools" id="global-tools"></div>
+        <div class="global-card" id="global-card" hidden></div>
+        <div class="global-timeline" id="global-timeline" hidden></div>
+        <div class="global-controlbar" id="global-controlbar" hidden></div>
+        <div class="global-status" id="global-status" role="status" hidden></div>
+      </section>
     </div>
 
     <nav class="bottomnav" aria-label="Sections" data-i18n-aria="nav.sections">
@@ -75,6 +84,7 @@
       <button class="nav-item" type="button" data-tab="forecast"><span class="ni-ic" data-nicon="cal"></span><span data-i18n="nav.forecast">Forecast</span></button>
       <button class="nav-item" type="button" data-tab="ensemble"><span class="ni-ic" data-nicon="chart"></span><span data-i18n="nav.ensemble">Ensemble</span></button>
       <button class="nav-item" type="button" data-tab="models"><span class="ni-ic" data-nicon="layers"></span><span data-i18n="nav.models">Models</span></button>
+      <button class="nav-item" type="button" data-tab="global"><span class="ni-ic" data-nicon="globe"></span><span data-i18n="nav.global">Global</span></button>
     </nav>
 
     <div class="notice" id="notice" role="status" hidden></div>
@@ -186,7 +196,7 @@
           <p data-i18n="method.p4">The Ensemble chart plots each global model’s own daily forecast without smoothing distortion, and merges their streams into the gold consensus. Tap a model chip below the chart to isolate its line.</p>
           <h4 data-i18n="method.h4">Providers</h4>
           <div class="provider-grid" id="provider-list"></div>
-          <p class="method-small" data-i18n="method.small">Data from Open-Meteo, MET Norway, US NWS, Hong Kong Observatory and Environment Canada where applicable. Place search by Open-Meteo; reverse geocoding by BigDataCloud.</p>
+          <p class="method-small" data-i18n="method.small">Data from Open-Meteo, MET Norway, US NWS, HKO and Environment Canada. Place search by Open-Meteo &amp; Photon; reverse geocoding by Photon &amp; BigDataCloud. Global map tiles by Esri; clouds by NASA GIBS (NOAA VIIRS); precipitation radar by RainViewer.</p>
         </div>
       </div>
     </div>

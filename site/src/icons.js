@@ -25,7 +25,9 @@ const paths = {
   sunrise: '<path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v4M9 6.5L12 4l3 2.5"/>',
   sunset: '<path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 8V4M9.5 5.5L12 8l2.5-2.5"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  widget: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M3.5 10h17M10 10v10.5"/>'
+  widget: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M3.5 10h17M10 10v10.5"/>',
+  share: '<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 10.8 7.2-4.2M8.4 13.2l7.2 4.2"/>',
+  download: '<path d="M12 3v11m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>'
 };
 
 export function uiIcon(name, className = '') {
@@ -46,20 +48,20 @@ export function brandLogoSvg(size = 30) {
 
 export function weatherIcon(code = 3, className = '') {
   const value = Number(code);
-  let content = '<path class="cloud" d="M8 18h37a8 8 0 0 0 .8-16A12 12 0 0 0 23 4 10 10 0 0 0 8 18Z"/>';
+  let content = '<path class="cloud" d="M8 20C8 15 11 12 15 12C16 6 22 3 28 3C34 3 39 6 40 12C44 12 46 15 46 20Z"/>';
   if (value <= 1) {
     content = '<circle class="sun" cx="25" cy="25" r="9"/><path class="sun-ray" d="M25 7v5M25 38v5M7 25h5M38 25h5M12 12l4 4M34 34l4 4M38 12l-4 4M16 34l-4 4"/>';
   } else if (value === 2) {
-    content = '<circle class="sun" cx="34" cy="15" r="7"/><path class="sun-ray" d="M34 3v3M22 15h3M46 15h3M26 7l2 2M42 7l-2 2"/>' + content;
+    content = '<circle class="sun" cx="41" cy="9" r="6"/><path class="sun-ray" d="M41 1v2M49 9h2M47 3l1.5-1.5M35 3l-1.5-1.5"/>' + content;
   } else if (value === 45 || value === 48) {
-    content = '<path class="fog" d="M8 16h38M5 23h40M9 30h35M14 37h28"/>' + content;
+    content = '<path class="fog" d="M8 26h38M5 32h40M9 38h35M14 44h28"/>' + content;
   } else if (value >= 51 && value <= 67 || value >= 80 && value <= 82) {
     content += '<path class="rain" d="m14 24-3 7M25 24l-3 7M36 24l-3 7"/>';
     if (value >= 65) content += '<path class="rain" d="m18 34-3 7M29 34l-3 7M40 34l-3 7"/>';
   } else if (value >= 71 && value <= 77 || value >= 85 && value <= 86) {
     content += '<path class="snow" d="M16 25v9M11.5 27.5l9 4M20.5 27.5l-9 4M34 25v9M29.5 27.5l9 4M38.5 27.5l-9 4"/>';
   } else if (value >= 95) {
-    content += '<path class="lightning" d="m25 20-7 13h7l-3 10 13-16h-8l4-7Z"/>';
+    content += '<path class="lightning" d="m25 24-7 13h7l-3 10 13-16h-8l4-7Z"/>';
   }
   return `<svg class="weather-icon ${className}" viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${weatherLabel(value)}">${content}</svg>`;
 }

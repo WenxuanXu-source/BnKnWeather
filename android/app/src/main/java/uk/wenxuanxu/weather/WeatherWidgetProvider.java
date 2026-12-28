@@ -47,6 +47,7 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
     private static final String KEY_TZ = "time_zone";
     private static final String KEY_UNIT = "unit";
     private static final String KEY_DARK = "dark";
+    private static final String KEY_LANG = "lang";
     private static final long STALE_MS = 25 * 60 * 1000L;
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
@@ -97,6 +98,12 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         if (source.has("country")) editor.putString(KEY_COUNTRY, source.optString("country", ""));
         if (source.has("countryCode")) editor.putString(KEY_CC, source.optString("countryCode", ""));
         if (source.has("timeZone")) editor.putString(KEY_TZ, source.optString("timeZone", ""));
+        if (source.has("lang")) editor.putString(KEY_LANG, source.optString("lang", "en"));
+    }
+
+    /** The app language last pushed by the web layer ("en" or "zh"); used for native poster toasts too. */
+    public static String currentLang(Context context) {
+        return prefs(context).getString(KEY_LANG, "en");
     }
 
     private static SharedPreferences prefs(Context context) {
@@ -162,6 +169,9 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         }
         boolean dark = p.contains(KEY_DARK) ? p.getBoolean(KEY_DARK, true)
             : (snapshot != null ? snapshot.optBoolean("dark", true) : true);
+        boolean zh = "zh".equals(snapshot != null
+            ? snapshot.optString("lang", p.getString(KEY_LANG, "en"))
+            : p.getString(KEY_LANG, "en"));
         boolean compact = isCompact(context, manager, widgetId);
         RemoteViews views = new RemoteViews(context.getPackageName(),
             compact ? R.layout.widget_weather_small : R.layout.widget_weather);
@@ -173,7 +183,8 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
 
         String place = p.getString(KEY_NAME, "");
         if (snapshot != null && !snapshot.optString("name", "").isEmpty()) place = snapshot.optString("name");
-        views.setTextViewText(R.id.widget_city, place == null || place.isEmpty() ? "Weather" : place);
+        views.setTextViewText(R.id.widget_city, place == null || place.isEmpty() ? (zh ? "天气" : "Weather") : place);
+        if (!compact) views.setTextViewText(R.id.widget_days_title, zh ? "未来 4 天" : context.getString(R.string.widget_next_days));
 
         String subRegion = p.getString(KEY_REGION, "");
         String country = p.getString(KEY_COUNTRY, "");
@@ -186,15 +197,15 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
 
         if (snapshot == null) {
             String hint = hasCoordinates(p)
-                ? context.getString(R.string.widget_placeholder_cond)
-                : context.getString(R.string.widget_no_location);
+                ? (zh ? "正在读取各家模式…" : context.getString(R.string.widget_placeholder_cond))
+                : (zh ? "打开 App 选择地点" : context.getString(R.string.widget_no_location));
             views.setTextViewText(R.id.widget_temp, "--°");
             views.setTextViewText(R.id.widget_cond, hint);
-            views.setTextViewText(R.id.widget_updated, context.getString(R.string.widget_placeholder_updated));
+            views.setTextViewText(R.id.widget_updated, zh ? "更新于 —" : context.getString(R.string.widget_placeholder_updated));
             views.setImageViewResource(R.id.widget_icon, R.drawable.w_cloudy);
             views.setInt(R.id.widget_icon, "setColorFilter", palette.icon);
             if (!compact) {
-                views.setTextViewText(R.id.widget_region, regionLine.isEmpty() ? "Consensus forecast" : regionLine);
+                views.setTextViewText(R.id.widget_region, regionLine.isEmpty() ? (zh ? "综合预报" : "Consensus forecast") : regionLine);
                 views.setTextViewText(R.id.widget_sub, "");
                 for (int i = 0; i < 4; i++) setDayRow(views, i, palette, null, "--", "--", "");
             } else {
@@ -217,17 +228,18 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         views.setInt(R.id.widget_icon, "setColorFilter", palette.gold);
 
         String updated = snapshot.optString("updatedAt", "");
-        String updatedLine = updated.isEmpty() ? degree : "Updated " + updated + " · " + degree;
+        String updatedLine = updated.isEmpty() ? degree
+            : (zh ? "更新于 " : "Updated ") + updated + " · " + degree;
         views.setTextViewText(R.id.widget_updated, updatedLine);
 
         Object feels = snapshot.opt("feels");
         Object hMin = snapshot.opt("hMin");
         Object hMax = snapshot.opt("hMax");
         StringBuilder sub = new StringBuilder();
-        if (feels instanceof Number) sub.append("Feels ").append(((Number) feels).intValue()).append("°");
+        if (feels instanceof Number) sub.append(zh ? "体感 " : "Feels ").append(((Number) feels).intValue()).append("°");
         if (hMin instanceof Number && hMax instanceof Number) {
             if (sub.length() > 0) sub.append(" · ");
-            sub.append("Models ").append(((Number) hMin).intValue()).append("–").append(((Number) hMax).intValue()).append("°");
+            sub.append(zh ? "各家 " : "Models ").append(((Number) hMin).intValue()).append("–").append(((Number) hMax).intValue()).append("°");
         }
         if (!compact) {
             views.setTextViewText(R.id.widget_region, regionLine.isEmpty() ? snapshot.optString("country", "") : regionLine);
@@ -420,9 +432,10 @@ public class WeatherWidgetProvider extends AppWidgetProvider {
         final String tz = p.getString(KEY_TZ, "");
         final String unit = p.getString(KEY_UNIT, "C");
         final boolean dark = p.getBoolean(KEY_DARK, true);
+        final String lang = p.getString(KEY_LANG, "en");
         EXECUTOR.execute(() -> {
             try {
-                JSONObject snapshot = WidgetDataLoader.fetch(lat, lon, name, region, country, cc, tz, unit, dark, 4);
+                JSONObject snapshot = WidgetDataLoader.fetch(lat, lon, name, region, country, cc, tz, unit, dark, lang, 4);
                 prefs(appContext).edit()
                     .putString(KEY_SNAPSHOT, snapshot.toString())
                     .putLong(KEY_UPDATED_MS, System.currentTimeMillis())

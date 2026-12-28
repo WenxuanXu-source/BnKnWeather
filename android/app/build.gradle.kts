@@ -18,8 +18,8 @@ android {
         applicationId = "uk.wenxuanxu.weather"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -54,4 +54,9 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
+}
+
+dependencies {
+    // FileProvider for sharing generated weather posters (v1.3).
+    implementation("androidx.core:core:1.13.0")
 }

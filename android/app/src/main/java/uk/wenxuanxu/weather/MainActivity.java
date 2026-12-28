@@ -7,11 +7,14 @@ import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -22,9 +25,12 @@ import android.net.NetworkRequest;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -50,14 +56,19 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -66,6 +77,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
 
@@ -118,6 +131,7 @@ public class MainActivity extends Activity {
 
     private final ArrayList<JSONObject> favorites = new ArrayList<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static final ExecutorService EXECUTOR_POSTER = Executors.newSingleThreadExecutor();
     private final List<GeolocationPermissions.Callback> pendingGeoCallbacks = new ArrayList<>();
     private final List<String> pendingGeoOrigins = new ArrayList<>();
     private ConnectivityManager.NetworkCallback networkCallback;
@@ -1043,6 +1057,101 @@ public class MainActivity extends Activity {
         webView.evaluateJavascript("(window.__wxSyncStar && window.__wxSyncStar());", null);
     }
 
+    // ---------------- v1.3 share posters ----------------
+
+    private static String sanitizePosterName(String name) {
+        String base = name == null ? "" : name.trim();
+        if (base.toLowerCase(Locale.US).endsWith(".png")) base = base.substring(0, base.length() - 4);
+        base = base.replaceAll("[^a-zA-Z0-9\\u4e00-\\u9fff._-]", "_");
+        if (base.isEmpty()) base = "weather-poster";
+        if (base.length() > 80) base = base.substring(0, 80);
+        return base + ".png";
+    }
+
+    private static byte[] decodePoster(String dataUrl) {
+        if (dataUrl == null) return null;
+        int comma = dataUrl.indexOf(',');
+        if (comma < 0 || !dataUrl.startsWith("data:image/")) return null;
+        try {
+            byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+            return bytes != null && bytes.length > 0 ? bytes : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private boolean posterZh() {
+        return "zh".equals(WeatherWidgetProvider.currentLang(this));
+    }
+
+    /** Writes the poster into the cache and fires the system share sheet (FileProvider URI). */
+    private void sharePosterBytes(byte[] bytes, String filename) {
+        EXECUTOR_POSTER.execute(() -> {
+            boolean zh = posterZh();
+            try {
+                File dir = new File(getCacheDir(), "posters");
+                if (!dir.exists() && !dir.mkdirs()) throw new IOException("cannot create poster cache");
+                File file = new File(dir, filename);
+                try (OutputStream out = new FileOutputStream(file)) {
+                    out.write(bytes);
+                }
+                Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("image/png");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                String title = zh ? "分享天气海报" : "Share weather poster";
+                mainHandler.post(() -> {
+                    try {
+                        startActivity(Intent.createChooser(send, title));
+                    } catch (Exception e) {
+                        Toast.makeText(this, zh ? "海报分享失败，请重试。" : "Could not share the poster. Please try again.",
+                            Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> Toast.makeText(this,
+                    zh ? "海报分享失败，请重试。" : "Could not share the poster. Please try again.",
+                    Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
+    /** Saves the poster into the system gallery (Pictures/Weather). Runs on EXECUTOR_POSTER. */
+    private void savePosterBytes(byte[] bytes, String filename) {
+        boolean zh = posterZh();
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
+                values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Weather");
+                values.put(MediaStore.Images.Media.IS_PENDING, 1);
+                Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) throw new IOException("MediaStore insert returned null");
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) throw new IOException("no output stream");
+                    out.write(bytes);
+                }
+                values.clear();
+                values.put(MediaStore.Images.Media.IS_PENDING, 0);
+                getContentResolver().update(uri, values, null, null);
+            } else {
+                Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bitmap == null) throw new IOException("poster decode failed");
+                String inserted = MediaStore.Images.Media.insertImage(
+                    getContentResolver(), bitmap, filename, "Wenxuan Xu Weather poster");
+                if (inserted == null) throw new IOException("insertImage returned null");
+            }
+            mainHandler.post(() -> Toast.makeText(this,
+                zh ? "海报已保存到相册" : "Poster saved to your gallery", Toast.LENGTH_SHORT).show());
+        } catch (Exception e) {
+            mainHandler.post(() -> Toast.makeText(this,
+                zh ? "海报保存失败，请重试。" : "Could not save the poster. Please try again.",
+                Toast.LENGTH_SHORT).show());
+        }
+    }
+
     public final class WeatherBridge {
         @JavascriptInterface
         public void onThemeChanged(final String theme) {
@@ -1103,6 +1212,89 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void requestPinWidget() {
             mainHandler.post(MainActivity.this::pinWidget);
+        }
+
+        /** v1.3 sidebar: the full saved-places list as a JSON array string. */
+        @JavascriptInterface
+        public String getFavorites() {
+            List<JSONObject> copy;
+            try {
+                copy = new ArrayList<>(favorites);
+            } catch (RuntimeException e) {
+                return "[]";
+            }
+            JSONArray arr = new JSONArray();
+            for (JSONObject fav : copy) arr.put(fav);
+            return arr.toString();
+        }
+
+        /** v1.3 sidebar: save the current place from the web layer. */
+        @JavascriptInterface
+        public void addFavorite(final String json) {
+            final JSONObject place = parseJsObject(json);
+            if (place == null) return;
+            mainHandler.post(() -> {
+                double lat = place.optDouble("latitude", Double.NaN);
+                double lon = place.optDouble("longitude", Double.NaN);
+                if (!isValidLatLon(lat, lon)) return;
+                for (JSONObject existing : favorites) {
+                    if (Math.abs(existing.optDouble("latitude") - lat) < 0.02
+                            && Math.abs(existing.optDouble("longitude") - lon) < 0.02) {
+                        refreshStarTint();
+                        notifyWebFavoritesChanged();
+                        return;
+                    }
+                }
+                favorites.add(0, place);
+                persistFavorites();
+                renderFavoritesList();
+                refreshStarTint();
+            });
+        }
+
+        /** v1.3 sidebar: remove a saved place by coordinates. */
+        @JavascriptInterface
+        public void removeFavorite(final double latitude, final double longitude) {
+            if (!isValidLatLon(latitude, longitude)) return;
+            mainHandler.post(() -> {
+                for (int i = 0; i < favorites.size(); i++) {
+                    JSONObject fav = favorites.get(i);
+                    if (Math.abs(fav.optDouble("latitude") - latitude) < 0.02
+                            && Math.abs(fav.optDouble("longitude") - longitude) < 0.02) {
+                        favorites.remove(i);
+                        persistFavorites();
+                        renderFavoritesList();
+                        refreshStarTint();
+                        return;
+                    }
+                }
+            });
+        }
+
+        /** v1.3 share: hand the rendered poster PNG to the system share sheet. */
+        @JavascriptInterface
+        public void sharePoster(final String dataUrl, final String name) {
+            final byte[] bytes = decodePoster(dataUrl);
+            if (bytes == null) {
+                mainHandler.post(() -> Toast.makeText(MainActivity.this,
+                    posterZh() ? "海报数据无效。" : "Poster data was invalid.", Toast.LENGTH_SHORT).show());
+                return;
+            }
+            final String filename = sanitizePosterName(name);
+            sharePosterBytes(bytes, filename);
+        }
+
+        /** v1.3 save: write the rendered poster PNG into the gallery. */
+        @JavascriptInterface
+        public void savePoster(final String dataUrl, final String name) {
+            final byte[] bytes = decodePoster(dataUrl);
+            if (bytes == null) {
+                mainHandler.post(() -> Toast.makeText(MainActivity.this,
+                    posterZh() ? "海报数据无效。" : "Poster data was invalid.", Toast.LENGTH_SHORT).show());
+                return;
+            }
+            final String filename = sanitizePosterName(name);
+            EXECUTOR_POSTER.execute(() -> savePosterBytes(bytes, filename));
         }
     }
 }

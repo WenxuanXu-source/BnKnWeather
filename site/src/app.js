@@ -7,17 +7,23 @@ import {
 import { bestHourlySource, getForecastSources } from './weather.js';
 import { loadGlobalCalibration, rememberForecasts, verifyStoredForecasts } from './calibration.js';
 import { browserLocation, locationFromUrl, reversePlace, savedLocation, saveLocation, searchPlaces, updateLocationUrl } from './geocoding.js';
-import { escapeHtml, uiIcon, weatherIcon, brandLogoSvg } from './icons.js?v=1.1.0';
+import { escapeHtml, uiIcon, weatherIcon, brandLogoSvg } from './icons.js?v=1.3.0';
 import {
-  buildModelSeries, buildWidgetSnapshot, chipName, fmtMD, fmtMonthDay, fmtWeekdayLong, fmtWeekdayShort,
+  buildModelSeries, buildWidgetSnapshot, chipName, fmtMD,
   monotonePath, polyBand, polyPath, shortDesc, specialDayTag, tableName
-} from './ensemble.js?v=1.1.0';
+} from './ensemble.js?v=1.3.0';
+import {
+  t, loc, isZh, getLang, setLang, applyLangAttr,
+  weekdayShort, weekdayLong, monthDay, localTimeLabel, clockLabel
+} from './i18n.js?v=1.3.0';
+import { renderPoster, posterBlob, posterFilename } from './share.js?v=1.3.0';
 
 const DEFAULT_LOCATION = {
   id: 'london', name: 'London', region: 'England, United Kingdom', country: 'United Kingdom', countryCode: 'GB',
   latitude: 51.5072, longitude: -0.1276, timeZone: 'Europe/London'
 };
 const WEB_FAV_KEY = 'wx-web-fav-v1';
+const PLACE_CACHE_KEY = 'wx-place-cache-v1';
 
 const state = {
   location: null,
@@ -40,6 +46,9 @@ const state = {
   ensDay: 4,
   ensFocus: null,
   webFavs: readWebFavs(),
+  placeCache: readPlaceCache(),
+  shareKind: 'today',
+  posterToken: 0,
   lastWidgetPush: ''
 };
 
@@ -61,9 +70,58 @@ function readWebFavs() {
 function writeWebFavs() {
   try { globalThis.localStorage?.setItem(WEB_FAV_KEY, JSON.stringify(state.webFavs)); } catch { /* optional */ }
 }
+function readPlaceCache() {
+  try { return JSON.parse(globalThis.localStorage?.getItem(PLACE_CACHE_KEY) || '{}'); } catch { return {}; }
+}
+function writePlaceCache() {
+  try { globalThis.localStorage?.setItem(PLACE_CACHE_KEY, JSON.stringify(state.placeCache)); } catch { /* optional */ }
+}
+const cacheKey = (loc) => `${Number(loc.latitude).toFixed(2)},${Number(loc.longitude).toFixed(2)}`;
+function updatePlaceCache() {
+  if (!state.location || !state.analyses[0]) return;
+  const today = state.analyses[0];
+  state.placeCache[cacheKey(state.location)] = {
+    temp: state.current?.temperature ?? (today.high + today.low) / 2,
+    code: state.current?.weatherCode ?? today.weatherCode ?? 3,
+    hi: today.high, lo: today.low, at: Date.now()
+  };
+  const keys = Object.keys(state.placeCache);
+  if (keys.length > 40) keys.slice(0, keys.length - 40).forEach((k) => delete state.placeCache[k]);
+  writePlaceCache();
+}
 const native = () => globalThis.WeatherNative || null;
 const tDisp = (value) => (Number.isFinite(value) ? `${Math.round(celsiusToDisplay(value, state.unit))}°` : '—');
 const tNum = (value) => (Number.isFinite(value) ? Math.round(celsiusToDisplay(value, state.unit)) : null);
+
+/* ---------------- language ---------------- */
+
+function applyStaticI18n() {
+  document.querySelectorAll('[data-i18n]').forEach((node) => { node.textContent = t(node.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => { node.placeholder = t(node.dataset.i18nPlaceholder); });
+  document.querySelectorAll('[data-i18n-aria]').forEach((node) => { node.setAttribute('aria-label', t(node.dataset.i18nAria)); });
+  document.querySelectorAll('[data-i18n-title]').forEach((node) => { node.title = t(node.dataset.i18nTitle); });
+  document.querySelectorAll('[data-setlang]').forEach((b) => {
+    const on = b.dataset.setlang === getLang();
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  document.title = isZh() ? '天气 — 更清晰的预报' : 'Wenxuan Xu Weather — A clearer forecast';
+}
+
+function switchLang(lang) {
+  if (lang === getLang()) return;
+  setLang(lang);
+  applyStaticI18n();
+  seedChrome();
+  renderProviderList();
+  renderCalibrationText();
+  renderLocationBar();
+  renderAll();
+  syncStarState();
+  if (sidebarOpen()) renderSidebar();
+  if (!el('share-sheet').hidden) renderPosterPreview();
+  pushWidgetSnapshot();
+}
 
 /* ---------------- theme, toast, notice ---------------- */
 
@@ -73,12 +131,13 @@ function setTheme(theme) {
   if (meta) meta.content = theme === 'dark' ? '#0a0a0c' : '#f4f1eb';
   writeSetting('wx-theme', theme);
   el('theme-toggle').innerHTML = uiIcon(theme === 'dark' ? 'sun' : 'moon');
-  el('theme-toggle').setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+  el('theme-toggle').setAttribute('aria-label', theme === 'dark' ? t('theme.toLight') : t('theme.toDark'));
   if (state.sources.length) { renderActive(); pushWidgetSnapshot(); }
 }
 
 let toastTimer = null;
 function showToast(message) {
+  if (!message) return;
   const toast = el('toast');
   clearTimeout(toastTimer);
   toast.textContent = message;
@@ -96,27 +155,36 @@ function showNotice(message, type = 'info') {
   noticeTimer = setTimeout(() => { notice.hidden = true; }, 7000);
 }
 
-function setLoading(visible, title = 'Reading the weather…', detail = 'Consulting international weather agencies', retry = null) {
+function setLoading(visible, title = t('loading.reading'), detail = t('loading.consulting'), retry = null) {
   const loading = el('loading');
   loading.hidden = !visible;
   el('loading-text').textContent = title;
   el('loading-detail').textContent = detail;
   const btn = el('retry-button');
   btn.hidden = !retry;
+  btn.textContent = t('loading.retry');
   btn.onclick = retry || null;
 }
 
 /* ---------------- location loading ---------------- */
 
-async function initialise() {
+// Idempotent chrome seeding — re-run on every language switch so icon-button
+// labels and text buttons stay in the active language.
+function seedChrome() {
   el('brand-logo').innerHTML = brandLogoSvg(29);
   el('loading-logo').innerHTML = brandLogoSvg(64);
-  el('fav-toggle').innerHTML = uiIcon('star');
   el('refresh-button').innerHTML = uiIcon('refresh');
+  el('share-button').innerHTML = uiIcon('share');
   el('widget-button').innerHTML = uiIcon('widget');
-  el('locate-button').innerHTML = `${uiIcon('pin')} Locate`;
-  el('sheet-locate').innerHTML = `${uiIcon('pin')} Use my location`;
-  el('sheet-favorites').innerHTML = `${uiIcon('star')} Saved places`;
+  const theme = document.documentElement.dataset.theme || 'dark';
+  el('theme-toggle').innerHTML = uiIcon(theme === 'dark' ? 'sun' : 'moon');
+  el('theme-toggle').setAttribute('aria-label', theme === 'dark' ? t('theme.toLight') : t('theme.toDark'));
+  el('locate-button').innerHTML = `${uiIcon('pin')} ${t('loc.locate')}`;
+  el('sheet-locate').innerHTML = `${uiIcon('pin')} ${t('sheet.locate')}`;
+  el('sheet-favorites').innerHTML = `${uiIcon('star')} ${t('sheet.favorites')}`;
+  el('sidebar-close').innerHTML = uiIcon('close');
+  el('sidebar-locate').innerHTML = `${uiIcon('pin')} ${t('sheet.locate')}`;
+  el('sidebar-search').innerHTML = `${uiIcon('search')} ${t('sidebar.search')}`;
   document.querySelectorAll('[data-close]').forEach((b) => { b.innerHTML = uiIcon('close'); });
   document.querySelectorAll('[data-nicon]').forEach((span) => {
     const name = span.dataset.nicon;
@@ -124,6 +192,13 @@ async function initialise() {
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 3 6-8 3 3"/><circle cx="18" cy="6" r="2.4" fill="currentColor" stroke="none"/></svg>'
       : uiIcon(name);
   });
+  syncStarState();
+}
+
+async function initialise() {
+  applyLangAttr();
+  seedChrome();
+  applyStaticI18n();
   renderProviderList();
   bindEvents();
   setTheme(document.documentElement.dataset.theme || 'dark');
@@ -133,15 +208,15 @@ async function initialise() {
   const calibrationPromise = loadGlobalCalibration();
   const urlLocation = locationFromUrl();
   if (urlLocation) { await loadLocation(urlLocation, calibrationPromise); return; }
-  setLoading(true, 'Finding your location…', 'Your browser will ask for permission');
+  setLoading(true, t('loading.finding'), t('loading.permission'));
   let location;
   try {
     const coordinates = await browserLocation();
     try { location = await reversePlace(coordinates.latitude, coordinates.longitude); }
-    catch { location = { ...coordinates, id: 'current', name: 'Your location', region: '', country: '', countryCode: '', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }; }
+    catch { location = { ...coordinates, id: 'current', name: t('loading.your'), region: '', country: '', countryCode: '', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }; }
   } catch {
     location = savedLocation() || DEFAULT_LOCATION;
-    showNotice('Location access is unavailable. Tap the city name to search for your place.');
+    showNotice(t('notice.noLocation'));
   }
   await loadLocation(location, calibrationPromise);
 }
@@ -154,7 +229,7 @@ async function loadLocation(location, calibrationPromise) {
   saveLocation(location);
   updateLocationUrl(location);
   renderLocationBar();
-  setLoading(true, `Forecast for ${location.name}`, 'Comparing independent weather agencies');
+  setLoading(true, t('loading.for', { name: location.name }), t('loading.comparing'));
   el('notice').hidden = true;
   try {
     const [forecast, globalCalibration] = await Promise.all([
@@ -170,9 +245,11 @@ async function loadLocation(location, calibrationPromise) {
       : (bestHourlySource(forecast.sources)?.providerId || null);
     rememberForecasts(location, state.sources);
     computeAnalyses();
+    updatePlaceCache();
     setLoading(false);
     renderAll();
     syncStarState();
+    if (sidebarOpen()) renderSidebar();
     pushWidgetSnapshot();
     verifyStoredForecasts(location, globalCalibration).then((calibration) => {
       if (token !== state.loadToken) return;
@@ -183,7 +260,7 @@ async function loadLocation(location, calibrationPromise) {
     });
   } catch (error) {
     if (token !== state.loadToken) return;
-    setLoading(true, 'The weather is out of reach.', error.message, () => loadLocation(location, loadGlobalCalibration()));
+    setLoading(true, t('loading.failed'), error.message, () => loadLocation(location, loadGlobalCalibration()));
   }
 }
 
@@ -196,17 +273,18 @@ async function refresh() {
   if (!state.location) return;
   state.loadToken += 1;
   el('refresh-button').disabled = true;
-  el('location-meta').textContent = 'Refreshing…';
+  el('location-meta').textContent = t('loc.refreshing');
   try {
     const forecast = await getForecastSources(state.location, { allowCache: false });
     state.sources = forecast.sources;
     state.cached = false;
     rememberForecasts(state.location, state.sources);
     computeAnalyses();
+    updatePlaceCache();
     renderAll();
     syncStarState();
     pushWidgetSnapshot();
-    showToast('Weather updated from all available sources.');
+    showToast(t('refresh.done'));
   } catch (error) {
     showNotice(error.message, 'error');
   } finally {
@@ -220,14 +298,13 @@ async function refresh() {
 function renderLocationBar() {
   const loc = state.location;
   if (!loc) return;
-  el('location-name').textContent = loc.name || 'Selected location';
-  const localTime = formatLocalTime(loc.timeZone);
+  el('location-name').textContent = loc.name || t('loc.selected');
   const newest = state.sources.length
     ? Math.max(...state.sources.map((s) => new Date(s.fetchedAt).getTime()).filter(Number.isFinite))
     : null;
-  const updated = newest ? new Date(newest).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: loc.timeZone }) : null;
-  const parts = [loc.country || loc.region, `Local ${localTime.split(', ').pop()}`];
-  if (updated) parts.push(`Updated ${updated}${state.cached ? ' (cached)' : ''}`);
+  const updated = newest ? clockLabel(loc.timeZone, new Date(newest)) : null;
+  const parts = [loc.country || loc.region, t('loc.local', { time: clockLabel(loc.timeZone) })];
+  if (updated) parts.push(t('loc.updated', { time: updated }) + (state.cached ? t('loc.cached') : ''));
   el('location-meta').textContent = parts.filter(Boolean).join(' · ');
 }
 
@@ -279,19 +356,19 @@ function renderNow() {
   if (current) {
     heroHtml = `
       <div class="hero-left">
-        <div class="now-kicker"><span>CURRENT</span><span class="badge">${liveCount} live ${liveCount === 1 ? 'source' : 'sources'}</span></div>
+        <div class="now-kicker"><span>${t('now.kicker')}</span><span class="badge">${t(liveCount === 1 ? 'now.liveOne' : 'now.live', { n: liveCount })}</span></div>
         <div class="big-temp">${tDisp(current.temperature)}</div>
-        <div class="cond-row"><b>${escapeHtml(shortDesc(code))}</b><span>${isNight ? 'Overnight' : 'Daytime'} · ${current.familyCount} model ${current.familyCount === 1 ? 'family' : 'families'}</span></div>
-        <div class="hero-sub">Feels like <b>${tDisp(current.apparentTemperature ?? current.temperature)}</b>${today ? ` · Today <b>${tDisp(today.low)} / ${tDisp(today.high)}</b>` : ''}</div>
+        <div class="cond-row"><b>${escapeHtml(loc(shortDesc(code)))}</b><span>${isNight ? t('now.overnight') : t('now.daytime')} · ${t(current.familyCount === 1 ? 'now.familyOne' : 'now.families', { n: current.familyCount })}</span></div>
+        <div class="hero-sub">${t('now.feels')} <b>${tDisp(current.apparentTemperature ?? current.temperature)}</b>${today ? ` · ${t('now.today')} <b>${tDisp(today.low)} / ${tDisp(today.high)}</b>` : ''}</div>
       </div>
       <div class="hero-art">${weatherIcon(code)}<div class="art-ring"></div></div>`;
   } else {
     heroHtml = `
       <div class="hero-left">
-        <div class="now-kicker"><span>CURRENT</span><span class="badge">No live readings</span></div>
+        <div class="now-kicker"><span>${t('now.kicker')}</span><span class="badge">${t('now.noLive')}</span></div>
         <div class="big-temp">—</div>
-        <div class="cond-row"><b>${today ? escapeHtml(today.description) : 'Unavailable'}</b><span>Daily consensus below</span></div>
-        <div class="hero-sub">${today ? `Today <b>${tDisp(today.low)} / ${tDisp(today.high)}</b>` : 'Sources did not return current observations.'}</div>
+        <div class="cond-row"><b>${today ? escapeHtml(loc(today.description)) : t('now.unavailable')}</b><span>${t('now.dailyBelow')}</span></div>
+        <div class="hero-sub">${today ? `${t('now.today')} <b>${tDisp(today.low)} / ${tDisp(today.high)}</b>` : t('now.noObs')}</div>
       </div>
       <div class="hero-art">${weatherIcon(today?.weatherCode ?? 3)}<div class="art-ring"></div></div>`;
   }
@@ -301,12 +378,12 @@ function renderNow() {
   const sunset = omSource?.days?.[0]?.sunset || null;
   const hhmm = (iso) => (iso ? String(iso).slice(11, 16) : '—');
   const metrics = [
-    ['wind', 'Wind', current?.windSpeed == null ? '—' : String(Math.round(state.unit === 'F' ? current.windSpeed * 0.621371 : current.windSpeed)), state.unit === 'F' ? 'mph' : 'km/h'],
-    ['drop', 'Humidity', current?.humidity == null ? '—' : String(Math.round(current.humidity)), '%'],
-    ['rain', 'Rain', today?.precipitation == null ? '—' : precipitationDisplay(today.precipitation, state.unit).split(' ')[0], state.unit === 'F' ? 'in' : 'mm'],
-    ['eye', 'Visibility', current?.visibility == null ? '—' : String(Math.max(1, Math.round(current.visibility / 1000))), 'km'],
-    ['sunrise', 'Sunrise', hhmm(sunrise), 'local'],
-    ['sunset', 'Sunset', hhmm(sunset), 'local']
+    ['wind', t('metric.wind'), current?.windSpeed == null ? '—' : String(Math.round(state.unit === 'F' ? current.windSpeed * 0.621371 : current.windSpeed)), state.unit === 'F' ? 'mph' : 'km/h'],
+    ['drop', t('metric.humidity'), current?.humidity == null ? '—' : String(Math.round(current.humidity)), '%'],
+    ['rain', t('metric.rain'), today?.precipitation == null ? '—' : precipitationDisplay(today.precipitation, state.unit).split(' ')[0], state.unit === 'F' ? 'in' : 'mm'],
+    ['eye', t('metric.visibility'), current?.visibility == null ? '—' : String(Math.max(1, Math.round(current.visibility / 1000))), 'km'],
+    ['sunrise', t('metric.sunrise'), hhmm(sunrise), t('metric.local')],
+    ['sunset', t('metric.sunset'), hhmm(sunset), t('metric.local')]
   ];
   const metricsHtml = metrics.map(([icon, label, value, unit]) =>
     `<div class="mcell"><div class="mlabel">${uiIcon(icon)} ${label}</div><div class="mval">${value} <small>${unit}</small></div></div>`).join('');
@@ -321,35 +398,39 @@ function renderNow() {
     const dots = highs.map((v) => `<i class="pt" style="left:${pos(v).toFixed(1)}%"></i>`).join('');
     const medLeft = Math.max(18, Math.min(72, pos(today.high)));
     consensusHtml = `
-      <div class="card-head"><span class="title">Source agreement</span><button class="badge gold" id="consensus-method" type="button">${today.familyCount} model families</button></div>
-      <div class="conf-row"><div><strong>${today.confidence}%</strong><em>${agreementLabel(today.confidence)}</em></div><span class="conf-note">${today.sourceCount} sources · Δ ${Math.round(celsiusToDisplay(today.spread, state.unit) - celsiusToDisplay(0, state.unit))}°</span></div>
+      <div class="card-head"><span class="title">${t('now.agreement')}</span><button class="badge gold" id="consensus-method" type="button">${t('now.families', { n: today.familyCount })}</button></div>
+      <div class="conf-row"><div><strong>${today.confidence}%</strong><em>${loc(agreementLabel(today.confidence))}</em></div><span class="conf-note">${t('now.sources', { n: today.sourceCount })} · ${t('now.delta', { d: Math.round(celsiusToDisplay(today.spread, state.unit) - celsiusToDisplay(0, state.unit)) })}</span></div>
       <div class="bar"><i style="width:${today.confidence}%"></i></div>
-      <div class="spread-title"><span>Today high estimates</span><span><b>${tDisp(hMin)} – ${tDisp(hMax)}</b></span></div>
+      <div class="spread-title"><span>${t('now.highEst')}</span><span><b>${tDisp(hMin)} – ${tDisp(hMax)}</b></span></div>
       <div class="range-plot">
         <div class="track"></div>${dots}
         <i class="pt med" style="left:${pos(today.high).toFixed(1)}%"></i>
         <span class="lo-tag">${tDisp(hMin)}</span>
-        <span class="med-tag" style="left:${medLeft.toFixed(1)}%">Median ${tDisp(today.high)}</span>
+        <span class="med-tag" style="left:${medLeft.toFixed(1)}%">${t('now.median', { t: tDisp(today.high) })}</span>
         <span class="hi-tag">${tDisp(hMax)}</span>
       </div>`;
   }
 
   const { points } = upcomingHours(15);
   const next12 = points.slice(0, 13);
-  let nextHtml = '<p class="next-sum">Hourly detail is temporarily unavailable.</p><div class="mh-row"></div>';
-  let rainPill = 'Max rain —';
+  let nextHtml = `<p class="next-sum">${t('now.noHourly')}</p><div class="mh-row"></div>`;
+  let rainPill = t('now.maxRainNone');
   if (next12.length) {
     const slice = next12.slice(0, 12);
     const rainMax = Math.max(...slice.map((p) => p.precipitationProbability || 0));
-    rainPill = `Max rain ${Math.round(rainMax)}%`;
+    rainPill = t('now.maxRain', { p: Math.round(rainMax) });
     const low = slice.reduce((a, b) => (b.temperature < a.temperature ? b : a));
     const high = slice.reduce((a, b) => (b.temperature > a.temperature ? b : a));
     const wet = slice.some((p) => (p.precipitation || 0) >= 0.1 || (p.precipitationProbability || 0) >= 40);
-    const summary = `Low near <b class="gold-t">${tDisp(low.temperature)}</b> around ${String(low.hour).padStart(2, '0')}:00, high <b class="lav-t">${tDisp(high.temperature)}</b> near ${String(high.hour).padStart(2, '0')}:00. ${wet ? `Rain or snow possible — up to ${Math.round(rainMax)}% chance.` : 'No significant precipitation indicated.'}`;
+    const summary = t('now.summary', {
+      low: tDisp(low.temperature), lowH: String(low.hour).padStart(2, '0'),
+      high: tDisp(high.temperature), highH: String(high.hour).padStart(2, '0'),
+      tail: wet ? t('now.wet', { p: Math.round(rainMax) }) : t('now.dry')
+    });
     const cells = [0, 2, 4, 6, 8, 10, 12, 14].map((idx) => {
       const p = points[idx];
       if (!p) return '';
-      const label = idx === 0 ? 'Now' : `${String(p.hour).padStart(2, '0')}:00`;
+      const label = idx === 0 ? t('now.now') : `${String(p.hour).padStart(2, '0')}:00`;
       return `<div class="mhcell ${idx === 0 ? 'now' : ''}"><span>${label}</span>${weatherIcon(p.weatherCode ?? 3)}<b>${tDisp(p.temperature)}</b></div>`;
     }).join('');
     nextHtml = `<p class="next-sum">${summary}</p><div class="mh-row">${cells}</div>`;
@@ -360,7 +441,7 @@ function renderNow() {
     <div class="metrics-grid">${metricsHtml}</div>
     <div class="card consensus-card">${consensusHtml}</div>
     <div class="card next-card">
-      <div class="card-head"><span class="title">Next 12 hours</span><span class="rain-pill">${rainPill}</span></div>
+      <div class="card-head"><span class="title">${t('now.next12')}</span><span class="rain-pill">${rainPill}</span></div>
       ${nextHtml}
     </div>`;
   el('consensus-method')?.addEventListener('click', () => openSheet('method-sheet'));
@@ -392,24 +473,23 @@ function renderHourly() {
       const provider = PROVIDERS.find((p) => p.id === s.providerId);
       return `<option value="${s.providerId}" ${s.providerId === state.hourSource ? 'selected' : ''}>${escapeHtml(tableName(provider))}</option>`;
     }).join('');
-  const { points } = hourlyPoints();
   view.innerHTML = `
     <div class="hour-toolbar">
       <div class="seg hour-seg">
-        <button type="button" data-hmode="24h" class="${state.hourMode === '24h' ? 'on' : ''}">Next 24 h</button>
-        <button type="button" data-hmode="today" class="${state.hourMode === 'today' ? 'on' : ''}">Today</button>
+        <button type="button" data-hmode="24h" class="${state.hourMode === '24h' ? 'on' : ''}">${t('hourly.next24')}</button>
+        <button type="button" data-hmode="today" class="${state.hourMode === 'today' ? 'on' : ''}">${t('hourly.today')}</button>
       </div>
-      <label class="src-select"><select id="hourly-source-select" aria-label="Hourly source model">${options}</select><span>▾</span></label>
+      <label class="src-select"><select id="hourly-source-select" aria-label="${t('hourly.sourceLabel')}">${options}</select><span>▾</span></label>
     </div>
     <div class="card chart-card">
       <div class="legend-row">
-        <span><i class="lg-line"></i>Temperature</span>
-        <span><i class="lg-bar"></i>Rain chance</span>
+        <span><i class="lg-line"></i>${t('hourly.temp')}</span>
+        <span><i class="lg-bar"></i>${t('hourly.rainChance')}</span>
         <span class="legend-right" id="hourly-hl">—</span>
       </div>
       <div class="chart-holder" id="hourly-chart-holder"></div>
     </div>
-    <div class="grid-caption"><span>24 hours at a glance · temp &amp; rain</span><span id="hourly-caption-right">Tap an hour to mark it</span></div>
+    <div class="grid-caption"><span>${t('hourly.caption')}</span><span id="hourly-caption-right">${t('hourly.tap')}</span></div>
     <div class="hours-grid" id="hours-grid"></div>`;
   view.querySelectorAll('[data-hmode]').forEach((b) => b.addEventListener('click', () => {
     state.hourMode = b.dataset.hmode;
@@ -429,18 +509,18 @@ function drawHourlyChart() {
   const holder = el('hourly-chart-holder');
   const { points, source } = hourlyPoints();
   if (!points.length) {
-    holder.innerHTML = '<p style="padding:20px;color:var(--muted);font-size:13px">Hourly data is temporarily unavailable.</p>';
+    holder.innerHTML = `<p style="padding:20px;color:var(--muted);font-size:13px">${t('hourly.noData')}</p>`;
     el('hourly-hl').textContent = '—';
     return;
   }
   const temps = points.map((p) => p.temperature);
   const tmin = Math.floor(Math.min(...temps) - 1);
   const tmax = Math.ceil(Math.max(...temps) + 1);
-  el('hourly-hl').textContent = `High ${tDisp(Math.max(...temps))} · Low ${tDisp(Math.min(...temps))}`;
+  el('hourly-hl').textContent = t('hourly.hl', { hi: tDisp(Math.max(...temps)), lo: tDisp(Math.min(...temps)) });
   const W = 720, H = 360, L = 46, R = 16, T = 34, B = 282;
   const n = points.length;
   const xs = points.map((_, i) => L + i * (W - L - R) / Math.max(1, n - 1));
-  const yy = (t) => B - (celsiusToDisplay(t, state.unit) - celsiusToDisplay(tmin, state.unit)) / Math.max(1, celsiusToDisplay(tmax, state.unit) - celsiusToDisplay(tmin, state.unit)) * (B - T);
+  const yy = (temp) => B - (celsiusToDisplay(temp, state.unit) - celsiusToDisplay(tmin, state.unit)) / Math.max(1, celsiusToDisplay(tmax, state.unit) - celsiusToDisplay(tmin, state.unit)) * (B - T);
   const pts = points.map((p, i) => [xs[i], yy(p.temperature)]);
   const line = monotonePath(pts);
   const area = `${line} L${xs[n - 1].toFixed(1)},${B} L${xs[0].toFixed(1)},${B} Z`;
@@ -469,7 +549,7 @@ function drawHourlyChart() {
     const isFirst = i === 0;
     const anchor = i === n - 1 ? 'end' : (isFirst ? 'start' : 'middle');
     const lx = i === n - 1 ? W - R : (isFirst ? L : xs[i]);
-    const txt = state.hourMode === '24h' && isFirst ? 'Now' : `${String(p.hour).padStart(2, '0')}:00`;
+    const txt = state.hourMode === '24h' && isFirst ? t('now.now') : `${String(p.hour).padStart(2, '0')}:00`;
     const col = (state.hourMode === '24h' && isFirst) || i === state.hourFocus ? gold : axisCol;
     labels += `<text x="${lx.toFixed(1)}" y="${H - 12}" text-anchor="${anchor}" fill="${col}" font-size="15" font-weight="${col === gold ? 700 : 400}">${txt}</text>`;
   });
@@ -488,7 +568,8 @@ function drawHourlyChart() {
   }
   const dots = points.map((p, i) => (i % 2 === 0 || i === state.hourFocus)
     ? `<circle cx="${xs[i].toFixed(1)}" cy="${yy(p.temperature).toFixed(1)}" r="${i === 0 || i === state.hourFocus ? 4 : 2.4}" fill="${i === 0 ? gold : purple}"/>` : '').join('');
-  holder.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;font-family:var(--serif)" role="img" aria-label="Hourly forecast from ${escapeHtml(tableName(PROVIDERS.find((p) => p.id === source.providerId)))}">
+  const srcName = tableName(PROVIDERS.find((p) => p.id === source.providerId));
+  holder.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;font-family:var(--serif)" role="img" aria-label="${escapeHtml(t('hourly.aria', { src: srcName }))}">
     <defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${purple}" stop-opacity=".3"/><stop offset="100%" stop-color="${purple}" stop-opacity=".02"/></linearGradient></defs>
     ${grid}${bars}<path d="${area}" fill="url(#hg)"/><path d="${line}" fill="none" stroke="${purple}" stroke-width="3.2" stroke-linecap="round"/>${dots}${focusMark}${vals}${labels}</svg>`;
 }
@@ -497,10 +578,9 @@ function drawHourGrid() {
   const grid = el('hours-grid');
   const { points, tz, today } = hourlyPoints();
   if (!points.length) {
-    grid.innerHTML = '<p style="grid-column:1/-1;color:var(--muted);font-size:12.5px;padding:8px">No hourly data from this source.</p>';
+    grid.innerHTML = `<p style="grid-column:1/-1;color:var(--muted);font-size:12.5px;padding:8px">${t('hourly.noSource')}</p>`;
     return;
   }
-  const nowHour = localHour(new Date().toISOString(), tz);
   grid.innerHTML = points.slice(0, 24).map((p, i) => {
     const isNow = state.hourMode === '24h' && i === 0;
     const isNextDay = state.hourMode === '24h' && p.date !== today;
@@ -510,7 +590,7 @@ function drawHourGrid() {
       ? `<span class="hr-rain" style="color:var(--lav)">${Math.round(rain)}%</span>`
       : `<span class="hr-rain" style="color:var(--faint)">${rain > 0 ? `${Math.round(rain)}%` : '·'}</span>`;
     return `<button type="button" class="hcell ${isNow ? 'now' : ''} ${isNextDay ? 'nextday' : ''} ${state.hourFocus === i ? 'sel' : ''}" data-hidx="${i}">
-      <span class="hr-h" style="color:${hColor};font-weight:${isNow || isNextDay ? 700 : 400}">${isNow ? 'Now' : `${String(p.hour).padStart(2, '0')}:00`}</span>
+      <span class="hr-h" style="color:${hColor};font-weight:${isNow || isNextDay ? 700 : 400}">${isNow ? t('now.now') : `${String(p.hour).padStart(2, '0')}:00`}</span>
       ${weatherIcon(p.weatherCode ?? 3)}
       <b>${tDisp(p.temperature)}</b>
       ${rainHtml}
@@ -522,7 +602,7 @@ function drawHourGrid() {
     drawHourlyChart();
     drawHourGrid();
   }));
-  el('hourly-caption-right').textContent = state.hourMode === '24h' ? 'Lavender hours = next day' : 'Today in local time';
+  el('hourly-caption-right').textContent = state.hourMode === '24h' ? t('hourly.nextDay') : t('hourly.localTime');
 }
 
 /* ---------------- Tab 3: Forecast ---------------- */
@@ -537,7 +617,7 @@ function renderForecast() {
   const rows = days.map((a, idx) => {
     const dayIndex = seg + idx;
     if (!a) return `<div class="d-row"><div class="d-name"><b>—</b></div></div>`;
-    const name = a.date === today ? 'Today' : fmtWeekdayShort(a.date);
+    const name = a.date === today ? t('now.today') : weekdayShort(a.date);
     const star = specialDayTag(a, state.analyses[dayIndex - 1]) ? '<span class="d-star">✦</span>' : '';
     const left = Math.max(0, ((a.low - tmin) / (tmax - tmin)) * 100);
     const width = Math.max(6, ((a.high - a.low) / (tmax - tmin)) * 100);
@@ -547,39 +627,39 @@ function renderForecast() {
       <span class="d-ic">${weatherIcon(a.weatherCode)}</span>
       <span class="d-rainwrap" style="color:${rainCol}">${uiIcon('drop')} ${Math.round(a.precipitationChance)}%</span>
       <span class="d-tempbar"><span class="lo-t">${tDisp(a.low)}</span><span class="tr-track"><i style="left:${left.toFixed(1)}%;width:${width.toFixed(1)}%"></i></span><span class="hi-t">${tDisp(a.high)}</span></span>
-      <span class="d-conf">${a.confidence}%<small>conf</small></span>
+      <span class="d-conf">${a.confidence}%<small>${t('fc.conf')}</small></span>
     </button>`;
   }).join('');
 
   const sel = state.selectedDay;
   const a = state.analyses[sel];
   const prev = state.analyses[sel - 1] || null;
-  const tag = specialDayTag(a, prev);
+  const tag = loc(specialDayTag(a, prev));
   const picks = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'jma_seamless']
     .map((id) => a?.entries.find((e) => e.provider.id === id)).filter(Boolean);
-  const src4 = picks.slice(0, 4).map((e) => `<div class="sc4"><span>${escapeHtml(chipName(e.provider))}</span><b>${tDisp(e.day.high)}<small>/${tDisp(e.day.low)}</small></b><em>${Math.round(e.day.precipitationProbability ?? 0)}% rain</em></div>`).join('');
+  const src4 = picks.slice(0, 4).map((e) => `<div class="sc4"><span>${escapeHtml(chipName(e.provider))}</span><b>${tDisp(e.day.high)}<small>/${tDisp(e.day.low)}</small></b><em>${t('fc.rain', { p: Math.round(e.day.precipitationProbability ?? 0) })}</em></div>`).join('');
   const detail = a ? `
-    <div class="dd-head"><span class="dd-title">${fmtMonthDay(a.date)} · ${fmtWeekdayLong(a.date)}${tag ? `<span class="dd-tag">${tag}</span>` : ''}</span><span class="badge">Confidence ${a.confidence}%</span></div>
+    <div class="dd-head"><span class="dd-title">${monthDay(a.date)} · ${weekdayLong(a.date)}${tag ? `<span class="dd-tag">${tag}</span>` : ''}</span><span class="badge">${t('fc.confidence', { p: a.confidence })}</span></div>
     <div class="dd-main">
-      <div class="dd-l">${weatherIcon(a.weatherCode)}<div><b class="dd-desc">${escapeHtml(a.description)}</b><span class="dd-c80">80% range ${tDisp(a.highRange[0])}–${tDisp(a.highRange[1])}</span></div></div>
+      <div class="dd-l">${weatherIcon(a.weatherCode)}<div><b class="dd-desc">${escapeHtml(loc(a.description))}</b><span class="dd-c80">${t('fc.range80', { a: tDisp(a.highRange[0]), b: tDisp(a.highRange[1]) })}</span></div></div>
       <div class="dd-hl">${tDisp(a.high)} <small>/ ${tDisp(a.low)}</small></div>
     </div>
     <div class="prob-grid">
-      <div class="pcell"><span>Rain chance</span><strong>${Math.round(a.precipitationChance)}%</strong></div>
-      <div class="pcell"><span>Heavy rain</span><strong>${Math.round(a.heavyRainChance)}%</strong></div>
-      <div class="pcell"><span>Snow / sleet</span><strong>${Math.round(a.snowChance)}%</strong></div>
+      <div class="pcell"><span>${t('fc.rainChance')}</span><strong>${Math.round(a.precipitationChance)}%</strong></div>
+      <div class="pcell"><span>${t('fc.heavyRain')}</span><strong>${Math.round(a.heavyRainChance)}%</strong></div>
+      <div class="pcell"><span>${t('fc.snow')}</span><strong>${Math.round(a.snowChance)}%</strong></div>
     </div>
     <div class="src4">${src4}</div>
-    <div class="dd-bottom"><div class="mini-bar"><i style="width:${a.confidence}%"></i></div><div class="dd-stats"><span>Spread ${tDisp(a.spread).replace('°', '')}° range</span><span>Coverage ${a.coverage}%</span><span>${a.familyCount} families</span></div></div>`
-    : '<div class="dd-head"><span class="dd-title">No forecast for this day</span></div>';
+    <div class="dd-bottom"><div class="mini-bar"><i style="width:${a.confidence}%"></i></div><div class="dd-stats"><span>${t('fc.spread', { d: tDisp(a.spread).replace('°', '') })}</span><span>${t('fc.coverage', { p: a.coverage })}</span><span>${t('fc.families', { n: a.familyCount })}</span></div></div>`
+    : `<div class="dd-head"><span class="dd-title">${t('fc.noDay')}</span></div>`;
 
   view.innerHTML = `
     <div class="fc-toolbar">
       <div class="seg fc-seg">
-        <button type="button" data-fseg="0" class="${seg === 0 ? 'on' : ''}">Days 1–8</button>
-        <button type="button" data-fseg="8" class="${seg === 8 ? 'on' : ''}">Days 9–16</button>
+        <button type="button" data-fseg="0" class="${seg === 0 ? 'on' : ''}">${t('fc.days1')}</button>
+        <button type="button" data-fseg="8" class="${seg === 8 ? 'on' : ''}">${t('fc.days2')}</button>
       </div>
-      <button class="mode-tag" id="fc-mode-tag" type="button">Consensus</button>
+      <button class="mode-tag" id="fc-mode-tag" type="button">${t('fc.consensus')}</button>
     </div>
     <div class="d-list">${rows}</div>
     <div class="card day-detail">${detail}</div>`;
@@ -591,7 +671,7 @@ function renderForecast() {
   view.querySelectorAll('[data-day]').forEach((b) => b.addEventListener('click', () => {
     state.selectedDay = Number(b.dataset.day);
     renderForecast();
-    showToast(`Day ${state.selectedDay + 1} selected — Ensemble & Models follow`);
+    showToast(t('fc.selected', { n: state.selectedDay + 1 }));
   }));
   el('fc-mode-tag').addEventListener('click', () => openSheet('method-sheet'));
 }
@@ -605,7 +685,7 @@ function renderEnsemble() {
   const series = buildModelSeries(OPEN_METEO_MODELS, state.sources, state.analyses, ndays, state.ensField);
   const sel = state.ensDay;
   const selAnalysis = state.analyses[sel];
-  const options = [7, 10, 16].map((d) => `<option value="${d}" ${d === ndays ? 'selected' : ''}>Next ${d} days</option>`).join('');
+  const options = [7, 10, 16].map((d) => `<option value="${d}" ${d === ndays ? 'selected' : ''}>${t('ens.nextDays', { n: d })}</option>`).join('');
   const chips = series.rows.map((row) => {
     const v = row.values[sel];
     const src = state.sources.find((s) => s.providerId === row.provider.id);
@@ -620,17 +700,17 @@ function renderEnsemble() {
   view.innerHTML = `
     <div class="ens-toolbar">
       <div class="seg ens-seg">
-        <button type="button" data-efield="high" class="${state.ensField === 'high' ? 'on' : ''}">Daily high</button>
-        <button type="button" data-efield="low" class="${state.ensField === 'low' ? 'on' : ''}">Daily low</button>
+        <button type="button" data-efield="high" class="${state.ensField === 'high' ? 'on' : ''}">${t('ens.high')}</button>
+        <button type="button" data-efield="low" class="${state.ensField === 'low' ? 'on' : ''}">${t('ens.low')}</button>
       </div>
-      <label class="range-pill"><select id="ens-days-select" aria-label="Ensemble range">${options}</select><span>▾</span></label>
+      <label class="range-pill"><select id="ens-days-select" aria-label="${t('ens.rangeLabel')}">${options}</select><span>▾</span></label>
     </div>
     <div class="card ens-chart-card">
       <div class="ens-legend">
-        <span class="gl"><i class="lg-gold"></i>Consensus</span>
-        <span><i class="lg-mod"></i>${series.rows.filter((r) => r.values.some(Number.isFinite)).length} models</span>
-        <span><i class="lg-band"></i>Min–max</span>
-        <button class="ens-reset" id="ens-reset" type="button" ${state.ensFocus ? '' : 'hidden'}>All models</button>
+        <span class="gl"><i class="lg-gold"></i>${t('ens.consensus')}</span>
+        <span><i class="lg-mod"></i>${t('ens.models', { n: series.rows.filter((r) => r.values.some(Number.isFinite)).length })}</span>
+        <span><i class="lg-band"></i>${t('ens.band')}</span>
+        <button class="ens-reset" id="ens-reset" type="button" ${state.ensFocus ? '' : 'hidden'}>${t('ens.all')}</button>
       </div>
       <div class="ens-chart" id="ens-chart-holder"></div>
     </div>
@@ -659,7 +739,7 @@ function renderEnsemble() {
 function drawFitCard(series, sel, analysis) {
   const card = el('ens-fit-card');
   if (!analysis) {
-    card.innerHTML = '<div class="fit-head"><b>No consensus for this day</b></div>';
+    card.innerHTML = `<div class="fit-head"><b>${t('ens.noConsensus')}</b></div>`;
     return;
   }
   const field = state.ensField;
@@ -667,15 +747,15 @@ function drawFitCard(series, sel, analysis) {
   const cons = analysis[field];
   const within = vals.filter((v) => Math.abs(v - cons) <= 2).length;
   const mean = vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
-  const tag = specialDayTag(analysis, state.analyses[sel - 1] || null);
+  const tag = loc(specialDayTag(analysis, state.analyses[sel - 1] || null));
   card.innerHTML = `
-    <div class="fit-head"><b>${fmtMonthDay(analysis.date)} · ${fmtWeekdayLong(analysis.date)}${tag ? ` <span class="dd-tag">${tag}</span>` : ''}</b><span class="badge gold">Confidence ${analysis.confidence}%</span></div>
+    <div class="fit-head"><b>${monthDay(analysis.date)} · ${weekdayLong(analysis.date)}${tag ? ` <span class="dd-tag">${tag}</span>` : ''}</b><span class="badge gold">${t('fc.confidence', { p: analysis.confidence })}</span></div>
     <div class="fit-stats">
-      <div class="fs"><small>Consensus ${field === 'high' ? 'high' : 'low'}</small><strong class="f-gold">${tDisp(cons)}</strong></div>
-      <div class="fs"><small>Model range</small><strong>${vals.length ? `${tDisp(Math.min(...vals))}–${tDisp(Math.max(...vals))}` : '—'}</strong></div>
-      <div class="fs"><small>Within ±2°</small><strong class="f-lav">${within}/${vals.length || 12}</strong></div>
+      <div class="fs"><small>${t(field === 'high' ? 'ens.consHigh' : 'ens.consLow')}</small><strong class="f-gold">${tDisp(cons)}</strong></div>
+      <div class="fs"><small>${t('ens.modelRange')}</small><strong>${vals.length ? `${tDisp(Math.min(...vals))}–${tDisp(Math.max(...vals))}` : '—'}</strong></div>
+      <div class="fs"><small>${t('ens.within')}</small><strong class="f-lav">${within}/${vals.length || 12}</strong></div>
     </div>
-    <div class="fit-note">Model streams merge into the gold consensus line.${mean != null ? ` Mean ${tDisp(mean).replace('°', '')}° across ${vals.length} models.` : ''}</div>`;
+    <div class="fit-note">${t('ens.fitNote')}${mean != null ? t('ens.mean', { t: tDisp(mean).replace('°', ''), n: vals.length }) : ''}</div>`;
 }
 
 function drawEnsembleChart(series, sel) {
@@ -695,7 +775,7 @@ function drawEnsembleChart(series, sel) {
   series.rows.forEach((r) => r.values.forEach((v) => { if (Number.isFinite(v)) allVals.push(v); }));
   series.consensus.forEach((v) => { if (Number.isFinite(v)) allVals.push(v); });
   if (!allVals.length) {
-    holder.innerHTML = '<p style="padding:20px;color:var(--muted);font-size:13px">No model forecasts available for this range.</p>';
+    holder.innerHTML = `<p style="padding:20px;color:var(--muted);font-size:13px">${t('ens.noModels')}</p>`;
     return;
   }
   const disp = (v) => celsiusToDisplay(v, state.unit);
@@ -710,7 +790,6 @@ function drawEnsembleChart(series, sel) {
 
   const step = (vmax - vmin) > 14 ? 5 : ((vmax - vmin) > 8 ? 4 : 2);
   for (let tv = Math.ceil(vmin / step) * step; tv <= vmax; tv += step) {
-    const y = yy(tv / 1); // tv is already in display units; invert mapping
     const yPx = B - (tv - vmin) / Math.max(1, vmax - vmin) * (B - T);
     parts.push(`<line x1="${L}" x2="${W - R}" y1="${yPx.toFixed(1)}" y2="${yPx.toFixed(1)}" stroke="${gridCol}" stroke-width="1.2"/>`);
     parts.push(`<text x="${L - 10}" y="${(yPx + 5).toFixed(1)}" text-anchor="end" fill="${axisCol}" font-size="17">${tv}°</text>`);
@@ -752,12 +831,12 @@ function drawEnsembleChart(series, sel) {
     const ci = consPts.findIndex((p) => p[2] === sel);
     if (ci >= 0 && ci < consPts.length - 1) {
       const p1 = consPts[ci], p2 = consPts[ci + 1];
-      const t = (mergeX - p1[0]) / Math.max(1e-6, p2[0] - p1[0]);
-      goldYAtMerge = p1[1] + (p2[1] - p1[1]) * Math.max(0, Math.min(1, t));
+      const fraction = (mergeX - p1[0]) / Math.max(1e-6, p2[0] - p1[0]);
+      goldYAtMerge = p1[1] + (p2[1] - p1[1]) * Math.max(0, Math.min(1, fraction));
     } else if (ci >= 1) {
       const p0 = consPts[ci - 1], p1 = consPts[ci];
-      const t = (mergeX - p1[0]) / Math.max(1e-6, p0[0] - p1[0]);
-      goldYAtMerge = p1[1] + (p0[1] - p1[1]) * Math.max(0, Math.min(1, t));
+      const fraction = (mergeX - p1[0]) / Math.max(1e-6, p0[0] - p1[0]);
+      goldYAtMerge = p1[1] + (p0[1] - p1[1]) * Math.max(0, Math.min(1, fraction));
     } else {
       goldYAtMerge = consPts[0][1];
     }
@@ -796,9 +875,9 @@ function drawEnsembleChart(series, sel) {
 
   // header annotation
   const selAnalysis = state.analyses[sel];
-  const tag = selAnalysis ? specialDayTag(selAnalysis, state.analyses[sel - 1] || null) : '';
-  parts.push(`<text x="${sx.toFixed(1)}" y="30" text-anchor="middle" fill="${goldLabel}" font-size="21" font-weight="700">${fmtMonthDay(series.dates[sel])}${tag ? ` · ${tag}` : ''}</text>`);
-  parts.push(`<text x="${sx.toFixed(1)}" y="54" text-anchor="middle" fill="${axisCol}" font-size="15" font-style="italic">tap a date to inspect the fit</text>`);
+  const tag = selAnalysis ? loc(specialDayTag(selAnalysis, state.analyses[sel - 1] || null)) : '';
+  parts.push(`<text x="${sx.toFixed(1)}" y="30" text-anchor="middle" fill="${goldLabel}" font-size="21" font-weight="700">${monthDay(series.dates[sel])}${tag ? ` · ${tag}` : ''}</text>`);
+  parts.push(`<text x="${sx.toFixed(1)}" y="54" text-anchor="middle" fill="${axisCol}" font-size="15" font-style="italic">${t('ens.tapDate')}</text>`);
 
   // x labels
   const skip = ndays > 12 ? 2 : 1;
@@ -808,12 +887,12 @@ function drawEnsembleChart(series, sel) {
     const x = xs[i];
     const col = i === sel ? goldLabel : dateCol;
     const star = specialDayTag(state.analyses[i], state.analyses[i - 1] || null) ? ' ✦' : '';
-    const label = date === today ? 'Today' : fmtMD(date);
+    const label = date === today ? t('now.today') : fmtMD(date);
     parts.push(`<text x="${x.toFixed(1)}" y="${(B + 38).toFixed(1)}" text-anchor="middle" fill="${col}" font-size="${ndays > 12 ? 16 : 18}" font-weight="${i === sel || date === today ? 700 : 400}">${label}${star}</text>`);
-    parts.push(`<text x="${x.toFixed(1)}" y="${(B + 62).toFixed(1)}" text-anchor="middle" fill="${axisCol}" font-size="15">${fmtWeekdayShort(date)}</text>`);
+    parts.push(`<text x="${x.toFixed(1)}" y="${(B + 62).toFixed(1)}" text-anchor="middle" fill="${axisCol}" font-size="15">${weekdayShort(date)}</text>`);
   });
 
-  const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;font-family:var(--serif)" role="img" aria-label="Ensemble fit chart: ${series.rows.length} model forecasts merging into the weighted consensus">${parts.join('')}</svg>`;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block;font-family:var(--serif)" role="img" aria-label="${escapeHtml(t('ens.aria', { n: series.rows.length }))}">${parts.join('')}</svg>`;
   holder.innerHTML = svg;
   const svgEl = holder.querySelector('svg');
   const pick = (event) => {
@@ -842,7 +921,7 @@ function renderModels() {
   let stepperMid = '';
 
   if (!live && analysis) {
-    headHtml = '<span class="h-ag">Agency</span><span class="h-t">H / L</span><span class="h-r">Rain</span><span class="h-w">Weight</span>';
+    headHtml = `<span class="h-ag">${t('models.agency')}</span><span class="h-t">${t('models.hl')}</span><span class="h-r">${t('models.rain')}</span><span class="h-w">${t('models.weight')}</span>`;
     const total = analysis.entries.reduce((s, e) => s + e.adjustedWeight, 0) || 1;
     const sorted = [...analysis.entries].sort((a, b) => b.adjustedWeight - a.adjustedWeight);
     rowsHtml = sorted.map((e) => {
@@ -858,11 +937,11 @@ function renderModels() {
       </button>`;
     }).join('');
     const highs = analysis.entries.map((e) => e.day.high);
-    summary = `<span>Consensus <b>${tDisp(analysis.high)} / ${tDisp(analysis.low)}</b></span><span>High range <b>${tDisp(Math.min(...highs))}–${tDisp(Math.max(...highs))}</b></span><span class="ss-conf">Conf. ${analysis.confidence}%</span>`;
-    const tag = specialDayTag(analysis, state.analyses[dayIndex - 1] || null);
-    stepperMid = `<b>${fmtMonthDay(analysis.date)} · ${fmtWeekdayLong(analysis.date)}</b><span>${tag ? `${tag} · ` : ''}Day ${dayIndex + 1} of 16 · tap ‹ › to change</span>`;
+    summary = `<span>${t('models.consensus')} <b>${tDisp(analysis.high)} / ${tDisp(analysis.low)}</b></span><span>${t('models.highRange')} <b>${tDisp(Math.min(...highs))}–${tDisp(Math.max(...highs))}</b></span><span class="ss-conf">${t('models.conf', { p: analysis.confidence })}</span>`;
+    const tag = loc(specialDayTag(analysis, state.analyses[dayIndex - 1] || null));
+    stepperMid = `<b>${monthDay(analysis.date)} · ${weekdayLong(analysis.date)}</b><span>${tag ? `${tag} · ` : ''}${t('models.dayOf', { n: dayIndex + 1 })}</span>`;
   } else {
-    headHtml = '<span class="h-ag">Agency</span><span class="h-t">Temp</span><span class="h-r">Hum.</span><span class="h-w">Wind</span>';
+    headHtml = `<span class="h-ag">${t('models.agency')}</span><span class="h-t">${t('models.temp')}</span><span class="h-r">${t('models.hum')}</span><span class="h-w">${t('models.wind')}</span>`;
     const obs = state.sources.filter((s) => s.current?.temperature != null);
     rowsHtml = obs.map((s) => {
       const provider = PROVIDERS.find((p) => p.id === s.providerId);
@@ -875,23 +954,23 @@ function renderModels() {
         <span class="s-rain">${c.humidity == null ? '—' : `${Math.round(c.humidity)}%`}</span>
         <span class="s-share">${c.windSpeed == null ? '—' : windDisplay(c.windSpeed, state.unit)}</span>
       </button>`;
-    }).join('') || '<div class="s-row" style="color:var(--muted);font-size:12px">No live observations available right now.</div>';
+    }).join('') || `<div class="s-row" style="color:var(--muted);font-size:12px">${t('models.noLive')}</div>`;
     const c = state.current;
     summary = c
-      ? `<span>Consensus now <b>${tDisp(c.temperature)}</b></span><span>Range <b>${tDisp(c.low)}–${tDisp(c.high)}</b></span><span class="ss-conf">${c.sourceCount} sources</span>`
-      : '<span>No live consensus</span>';
-    stepperMid = `<b>Now · ${escapeHtml(formatLocalTime(state.location.timeZone))}</b><span>Unblended observations, latest reading per agency</span>`;
+      ? `<span>${t('models.consNow')} <b>${tDisp(c.temperature)}</b></span><span>${t('models.range')} <b>${tDisp(c.low)}–${tDisp(c.high)}</b></span><span class="ss-conf">${t('now.sources', { n: c.sourceCount })}</span>`
+      : `<span>${t('models.noCons')}</span>`;
+    stepperMid = `<b>${t('models.now', { time: escapeHtml(localTimeLabel(state.location.timeZone)) })}</b><span>${t('models.unblended')}</span>`;
   }
 
   view.innerHTML = `
     <div class="seg src-mode">
-      <button type="button" data-mmode="forecast" class="${live ? '' : 'on'}">Forecast models</button>
-      <button type="button" data-mmode="live" class="${live ? 'on' : ''}">Live observations</button>
+      <button type="button" data-mmode="forecast" class="${live ? '' : 'on'}">${t('models.forecast')}</button>
+      <button type="button" data-mmode="live" class="${live ? 'on' : ''}">${t('models.live')}</button>
     </div>
     <div class="card date-stepper">
-      <button class="step-arrow" id="models-prev" type="button" aria-label="Previous day" ${live || dayIndex === 0 ? 'disabled' : ''}>‹</button>
+      <button class="step-arrow" id="models-prev" type="button" aria-label="${t('models.prev')}" ${live || dayIndex === 0 ? 'disabled' : ''}>‹</button>
       <div class="ds-mid">${stepperMid}</div>
-      <button class="step-arrow" id="models-next" type="button" aria-label="Next day" ${live || dayIndex >= 15 ? 'disabled' : ''}>›</button>
+      <button class="step-arrow" id="models-next" type="button" aria-label="${t('models.next')}" ${live || dayIndex >= 15 ? 'disabled' : ''}>›</button>
     </div>
     <div class="card sources-card">
       <div class="s-head">${headHtml}</div>
@@ -919,7 +998,7 @@ function renderModels() {
       state.hourSource = id;
       state.hourFocus = null;
       setTab('hourly');
-      showToast(`${tableName(PROVIDERS.find((p) => p.id === id))} hourly view`);
+      showToast(t('models.hourlyView', { src: tableName(PROVIDERS.find((p) => p.id === id)) }));
     } else {
       const provider = PROVIDERS.find((p) => p.id === id);
       if (provider?.docs) window.open(provider.docs, '_blank', 'noopener');
@@ -927,90 +1006,153 @@ function renderModels() {
   }));
 }
 
-/* ---------------- sheets, search, favorites, widget ---------------- */
+/* ---------------- sheets, sidebar, search, favorites, widget ---------------- */
+
+const SHEETS = ['location-sheet', 'method-sheet', 'share-sheet'];
 
 function openSheet(id) {
+  closeSidebar();
   closeSheets();
   el(id).hidden = false;
   if (id === 'location-sheet') {
-    renderWebFavorites();
     setTimeout(() => el('place-search')?.focus(), 60);
   }
+  if (id === 'share-sheet') renderPosterPreview();
 }
 function closeSheets() {
-  ['location-sheet', 'method-sheet'].forEach((id) => { el(id).hidden = true; });
+  SHEETS.forEach((id) => { el(id).hidden = true; });
 }
 function anySheetOpen() {
-  return ['location-sheet', 'method-sheet'].some((id) => !el(id).hidden);
+  return SHEETS.some((id) => !el(id).hidden);
 }
 
-function renderWebFavorites() {
-  const list = el('web-fav-list');
-  if (native()) { list.hidden = true; return; }
-  list.hidden = false;
-  if (!state.webFavs.length) {
-    list.innerHTML = '<p style="font-size:12px;color:var(--muted);padding:4px 2px">No saved places yet. Use the star in the top bar to save the current location.</p>';
+function sidebarOpen() { return !el('sidebar').hidden; }
+function openSidebar() {
+  const bridge = native();
+  // Older app builds keep their native saved-places panel; newer ones feed the web sidebar.
+  if (bridge && !bridge.getFavorites) { bridge.toggleFavorites(); return; }
+  closeSheets();
+  el('sidebar').hidden = false;
+  renderSidebar();
+}
+function closeSidebar() { el('sidebar').hidden = true; }
+
+function favoriteList() {
+  const bridge = native();
+  if (bridge?.getFavorites) {
+    try {
+      const list = JSON.parse(bridge.getFavorites() || '[]');
+      if (Array.isArray(list)) return list;
+    } catch { /* fall through to web list */ }
+  }
+  return state.webFavs;
+}
+
+function isCurrentSaved() {
+  const loc = state.location;
+  if (!loc) return false;
+  const bridge = native();
+  if (bridge?.isFavorite) {
+    try { return !!bridge.isFavorite(loc.latitude, loc.longitude); } catch { return false; }
+  }
+  return state.webFavs.some((f) => Math.abs(f.latitude - loc.latitude) < 0.02 && Math.abs(f.longitude - loc.longitude) < 0.02);
+}
+
+function renderSidebar() {
+  const saveBtn = el('sidebar-save');
+  const saved = isCurrentSaved();
+  saveBtn.classList.toggle('is-saved', saved);
+  saveBtn.innerHTML = `${uiIcon(saved ? 'star_filled' : 'star')} ${saved ? t('sidebar.unsave') : t('sidebar.save')}`;
+  saveBtn.disabled = !state.location;
+  const list = el('sidebar-list');
+  const favs = favoriteList();
+  if (!favs.length) {
+    list.innerHTML = `<p class="sb-empty">${t('sidebar.empty')}</p>`;
     return;
   }
-  list.innerHTML = state.webFavs.map((f, i) => `
-    <div class="web-fav-item">
-      <button class="f-open" type="button" data-fopen="${i}">${escapeHtml(f.name)}</button>
-      <button class="f-del" type="button" data-fdel="${i}" aria-label="Remove ${escapeHtml(f.name)}">✕</button>
-    </div>`).join('');
-  list.querySelectorAll('[data-fopen]').forEach((b) => b.addEventListener('click', () => {
-    loadLocation(state.webFavs[Number(b.dataset.fopen)]);
-    closeSheets();
+  const cur = state.location;
+  list.innerHTML = favs.map((f, i) => {
+    const cached = state.placeCache[cacheKey(f)];
+    const isCur = cur && Math.abs(f.latitude - cur.latitude) < 0.02 && Math.abs(f.longitude - cur.longitude) < 0.02;
+    const sub = [f.region, f.country].filter(Boolean).join(' · ');
+    const temp = cached && Number.isFinite(cached.temp) ? tDisp(cached.temp) : '';
+    return `<div class="sb-item ${isCur ? 'on' : ''}">
+      <button class="sb-open" type="button" data-sbopen="${i}">
+        <span class="sb-ic">${cached ? weatherIcon(cached.code) : uiIcon('pin')}</span>
+        <span class="sb-txt"><b>${escapeHtml(f.name || t('loc.selected'))}</b><small>${escapeHtml(sub || `${Number(f.latitude).toFixed(2)}, ${Number(f.longitude).toFixed(2)}`)}</small></span>
+        ${temp ? `<span class="sb-temp">${temp}</span>` : ''}
+        ${isCur ? `<span class="sb-tag">${t('sidebar.current')}</span>` : ''}
+      </button>
+      <button class="sb-del" type="button" data-sbdel="${i}" aria-label="${escapeHtml(t('sidebar.removeAria', { name: f.name || '' }))}">✕</button>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('[data-sbopen]').forEach((b) => b.addEventListener('click', () => {
+    const place = favs[Number(b.dataset.sbopen)];
+    closeSidebar();
+    loadLocation(place);
   }));
-  list.querySelectorAll('[data-fdel]').forEach((b) => b.addEventListener('click', () => {
-    state.webFavs.splice(Number(b.dataset.fdel), 1);
-    writeWebFavs();
-    renderWebFavorites();
+  list.querySelectorAll('[data-sbdel]').forEach((b) => b.addEventListener('click', () => {
+    const place = favs[Number(b.dataset.sbdel)];
+    removeFavorite(place);
+    renderSidebar();
     syncStarState();
   }));
 }
 
-function toggleFavorite() {
+function removeFavorite(place) {
   const bridge = native();
-  if (bridge?.toggleFavorites) { bridge.toggleFavorites(); return; }
+  if (bridge?.removeFavorite) {
+    try { bridge.removeFavorite(place.latitude, place.longitude); } catch { /* optional */ }
+  } else {
+    const idx = state.webFavs.findIndex((f) => Math.abs(f.latitude - place.latitude) < 0.02 && Math.abs(f.longitude - place.longitude) < 0.02);
+    if (idx >= 0) { state.webFavs.splice(idx, 1); writeWebFavs(); }
+  }
+  showToast(t('sidebar.removed', { name: place.name || t('loc.selected') }));
+}
+
+function toggleSaveCurrent() {
   const loc = state.location;
-  if (!loc) { showToast('Location is not ready yet.'); return; }
-  const idx = state.webFavs.findIndex((f) => Math.abs(f.latitude - loc.latitude) < 0.02 && Math.abs(f.longitude - loc.longitude) < 0.02);
-  if (idx >= 0) {
-    state.webFavs.splice(idx, 1);
-    writeWebFavs();
-    showToast(`Removed ${loc.name} from saved places`);
+  if (!loc) { showToast(t('fav.notReady')); return; }
+  const bridge = native();
+  const saved = isCurrentSaved();
+  if (saved) {
+    removeFavorite(loc);
+  } else if (bridge?.addFavorite) {
+    try {
+      bridge.addFavorite(JSON.stringify({
+        id: loc.id || `${loc.latitude.toFixed(3)},${loc.longitude.toFixed(3)}`,
+        name: loc.name || '', region: loc.region || '', country: loc.country || '',
+        countryCode: loc.countryCode || '', latitude: loc.latitude, longitude: loc.longitude,
+        timeZone: loc.timeZone || ''
+      }));
+      showToast(t('sidebar.saved', { name: loc.name || t('loc.selected') }));
+    } catch { showToast(t('fav.notReady')); }
   } else {
     state.webFavs.unshift({ ...loc });
     writeWebFavs();
-    showToast(`Saved ${loc.name} to your places`);
+    showToast(t('sidebar.saved', { name: loc.name || t('loc.selected') }));
   }
+  renderSidebar();
   syncStarState();
-  if (!el('location-sheet').hidden) renderWebFavorites();
 }
 
 function syncStarState() {
   const btn = el('fav-toggle');
-  const bridge = native();
-  let saved = false;
-  if (bridge?.isFavorite && state.location) {
-    try { saved = bridge.isFavorite(state.location.latitude, state.location.longitude); } catch { saved = false; }
-  } else if (state.location) {
-    saved = state.webFavs.some((f) => Math.abs(f.latitude - state.location.latitude) < 0.02 && Math.abs(f.longitude - state.location.longitude) < 0.02);
-  }
-  btn.classList.toggle('starred', saved);
-  btn.innerHTML = uiIcon(saved ? 'star_filled' : 'star');
+  const saved = isCurrentSaved();
+  btn.classList.toggle('starred', saved || sidebarOpen());
+  btn.innerHTML = uiIcon(saved || sidebarOpen() ? 'star_filled' : 'star');
 }
 
 function pinWidget() {
   const bridge = native();
   if (bridge?.requestPinWidget) {
     bridge.requestPinWidget();
-    showToast('Confirm the widget on your home screen');
+    showToast(t('widget.confirm'));
     closeSheets();
     return;
   }
-  el('widget-help-text').textContent = 'Widgets are part of the Weather Android app. Install it from weather.wenxuanxu.uk/app/, then tap “Add widget to home screen”, or long-press your home screen → Widgets → Weather. The widget follows the location and unit you choose in the app.';
-  showToast('Open this page in the Weather Android app to pin the widget');
+  el('widget-help-text').textContent = t('widget.helpWeb');
+  showToast(t('widget.openApp'));
 }
 
 function pushWidgetSnapshot() {
@@ -1032,6 +1174,12 @@ function pushWidgetSnapshot() {
     snapshot.latitude = state.location.latitude;
     snapshot.longitude = state.location.longitude;
     snapshot.timeZone = state.location.timeZone || 'UTC';
+    snapshot.lang = getLang();
+    if (isZh()) {
+      snapshot.cond = loc(snapshot.cond);
+      snapshot.agree = loc(snapshot.agree);
+      snapshot.days = snapshot.days.map((d, i) => ({ ...d, label: i === 0 ? t('now.today') : weekdayShort(state.analyses[i].date) }));
+    }
     const json = JSON.stringify(snapshot);
     if (json === state.lastWidgetPush) return;
     state.lastWidgetPush = json;
@@ -1040,6 +1188,7 @@ function pushWidgetSnapshot() {
       name: state.location.name, country: state.location.country || '',
       latitude: state.location.latitude, longitude: state.location.longitude,
       timeZone: state.location.timeZone || 'UTC', unit: state.unit,
+      lang: getLang(),
       dark: document.documentElement.dataset.theme !== 'light'
     }));
   } catch { /* widget sync is best-effort */ }
@@ -1048,15 +1197,124 @@ function pushWidgetSnapshot() {
 function renderProviderList() {
   el('provider-list').innerHTML = PROVIDERS
     .filter((p) => p.kind === 'open-meteo' || appliesTo(p, state.location || DEFAULT_LOCATION))
-    .map((p) => `<div class="provider-item"><a href="${escapeHtml(p.docs)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name)} ↗</a><span>${escapeHtml(p.countryCode)} · ${p.horizonDays}d horizon</span></div>`)
+    .map((p) => `<div class="provider-item"><a href="${escapeHtml(p.docs)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name)} ↗</a><span>${escapeHtml(t('method.horizon', { cc: p.countryCode, d: p.horizonDays }))}</span></div>`)
     .join('');
 }
 
 function renderCalibrationText() {
   const c = state.calibration;
   el('calibration-explanation').textContent = c?.verified
-    ? `Local archive verification is active: ${c.sampleCount} matched forecast days. Weights blend measured performance with conservative priors.`
-    : 'Initial weights are conservative editorial priors, not claimed accuracy scores. Return within 15 days to begin local verification.';
+    ? t('method.p3verified', { n: c.sampleCount })
+    : t('method.p3idle');
+}
+
+/* ---------------- share posters ---------------- */
+
+function posterData() {
+  const kind = state.shareKind;
+  const { points, source } = hourlyPoints();
+  const series = kind === 'forecast'
+    ? buildModelSeries(OPEN_METEO_MODELS, state.sources, state.analyses, 7, 'high')
+    : null;
+  return {
+    kind,
+    location: state.location,
+    unit: state.unit,
+    current: state.current,
+    today: state.analyses[0],
+    analyses: state.analyses,
+    sources: state.sources,
+    hourlyPoints: points,
+    hourlySourceName: source ? tableName(PROVIDERS.find((p) => p.id === source.providerId)) : '',
+    series
+  };
+}
+
+async function renderPosterPreview() {
+  if (!state.sources.length || !state.location) { showToast(t('share.noData')); return; }
+  const token = ++state.posterToken;
+  const loading = el('poster-loading');
+  loading.hidden = false;
+  el('share-desc').textContent = t(state.shareKind === 'forecast' ? 'share.forecastDesc' : 'share.todayDesc');
+  document.querySelectorAll('[data-share]').forEach((b) => b.classList.toggle('on', b.dataset.share === state.shareKind));
+  try {
+    const canvas = el('poster-canvas');
+    await renderPoster(canvas, posterData());
+    if (token !== state.posterToken) return;
+    loading.hidden = true;
+  } catch (error) {
+    if (token !== state.posterToken) return;
+    loading.hidden = true;
+    showToast(t('share.failed'));
+  }
+}
+
+async function posterFile() {
+  const canvas = el('poster-canvas');
+  const data = posterData();
+  const blob = await posterBlob(canvas);
+  return { blob, filename: posterFilename(data), data };
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function sharePoster() {
+  if (!state.sources.length) { showToast(t('share.noData')); return; }
+  try {
+    const { blob, filename } = await posterFile();
+    const bridge = native();
+    if (bridge?.sharePoster) {
+      const dataUrl = await blobToDataUrl(blob);
+      bridge.sharePoster(dataUrl, filename);
+      return;
+    }
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: t('poster.brand'), text: t('poster.tagline') });
+      showToast(t('share.shared'));
+      return;
+    }
+    downloadBlob(blob, filename);
+    showToast(t('share.downloaded'));
+  } catch (error) {
+    if (error?.name === 'AbortError') return;
+    showToast(t('share.failed'));
+  }
+}
+
+async function savePoster() {
+  if (!state.sources.length) { showToast(t('share.noData')); return; }
+  try {
+    const { blob, filename } = await posterFile();
+    const bridge = native();
+    if (bridge?.savePoster) {
+      const dataUrl = await blobToDataUrl(blob);
+      bridge.savePoster(dataUrl, filename);
+      return;
+    }
+    downloadBlob(blob, filename);
+    showToast(t('share.downloaded'));
+  } catch {
+    showToast(t('share.failed'));
+  }
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error || new Error('read failed'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 /* ---------------- events ---------------- */
@@ -1065,7 +1323,8 @@ function bindEvents() {
   document.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
   el('theme-toggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
   el('refresh-button').addEventListener('click', refresh);
-  el('fav-toggle').addEventListener('click', toggleFavorite);
+  el('fav-toggle').addEventListener('click', () => { sidebarOpen() ? closeSidebar() : openSidebar(); syncStarState(); });
+  el('share-button').addEventListener('click', () => openSheet('share-sheet'));
   el('widget-button').addEventListener('click', () => {
     openSheet('location-sheet');
     el('widget-card').scrollIntoView({ block: 'nearest' });
@@ -1074,13 +1333,8 @@ function bindEvents() {
   el('city-open').addEventListener('click', () => openSheet('location-sheet'));
   el('brand-home').addEventListener('click', () => setTab('now'));
   el('locate-button').addEventListener('click', locateMe);
-  el('sheet-locate').innerHTML = `${uiIcon('pin')} Use my location`;
   el('sheet-locate').addEventListener('click', async () => { closeSheets(); await locateMe(); });
-  el('sheet-favorites').addEventListener('click', () => {
-    const bridge = native();
-    if (bridge?.toggleFavorites) { closeSheets(); bridge.toggleFavorites(); }
-    else { el('web-fav-list').hidden = false; renderWebFavorites(); }
-  });
+  el('sheet-favorites').addEventListener('click', () => openSidebar());
   el('method-open').addEventListener('click', () => openSheet('method-sheet'));
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeSheets));
   document.querySelectorAll('.sheet-backdrop').forEach((bd) => bd.addEventListener('click', (e) => {
@@ -1091,8 +1345,33 @@ function bindEvents() {
     writeSetting('wx-unit', state.unit);
     renderUnitButtons();
     renderActive();
+    if (sidebarOpen()) renderSidebar();
+    if (!el('share-sheet').hidden) renderPosterPreview();
     pushWidgetSnapshot();
   }));
+  document.querySelectorAll('[data-setlang]').forEach((b) => b.addEventListener('click', () => switchLang(b.dataset.setlang)));
+
+  // Sidebar
+  el('sidebar-close').addEventListener('click', () => { closeSidebar(); syncStarState(); });
+  el('sidebar').addEventListener('click', (e) => { if (e.target === el('sidebar')) { closeSidebar(); syncStarState(); } });
+  el('sidebar-save').addEventListener('click', toggleSaveCurrent);
+  el('sidebar-locate').addEventListener('click', async () => { closeSidebar(); syncStarState(); await locateMe(); });
+  el('sidebar-search').addEventListener('click', () => { closeSidebar(); syncStarState(); openSheet('location-sheet'); });
+
+  // Share sheet
+  document.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => {
+    state.shareKind = b.dataset.share;
+    renderPosterPreview();
+  }));
+  el('poster-share-btn').addEventListener('click', sharePoster);
+  el('poster-save-btn').addEventListener('click', savePoster);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (sidebarOpen()) { closeSidebar(); syncStarState(); }
+      else if (anySheetOpen()) closeSheets();
+    }
+  });
 
   let searchTimer = null;
   let searchController = null;
@@ -1107,12 +1386,12 @@ function bindEvents() {
     searchTimer = setTimeout(async () => {
       searchController = new AbortController();
       box.hidden = false;
-      box.innerHTML = '<p class="search-empty">Searching worldwide…</p>';
+      box.innerHTML = `<p class="search-empty">${t('search.searching')}</p>`;
       try {
         results = await searchPlaces(q, searchController.signal);
         box.innerHTML = results.length
           ? results.map((p, i) => `<button class="search-result" type="button" data-r="${i}">${uiIcon('pin')}<span><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(p.region || p.country)}</small></span><em>${escapeHtml(p.countryCode)}</em></button>`).join('')
-          : '<p class="search-empty">No matching places. Try another spelling.</p>';
+          : `<p class="search-empty">${t('search.none')}</p>`;
         box.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => {
           const place = results[Number(b.dataset.r)];
           closeSheets();
@@ -1121,7 +1400,7 @@ function bindEvents() {
           loadLocation(place);
         }));
       } catch (e) {
-        if (e.name !== 'AbortError') box.innerHTML = '<p class="search-empty">Place search is unavailable. Please try again.</p>';
+        if (e.name !== 'AbortError') box.innerHTML = `<p class="search-empty">${t('search.unavailable')}</p>`;
       }
     }, 260);
   });
@@ -1132,15 +1411,16 @@ function bindEvents() {
     try {
       const r = await searchPlaces(q);
       if (r[0]) { closeSheets(); input.value = ''; box.hidden = true; loadLocation(r[0]); }
-      else showNotice(`No places matched “${q}”.`, 'error');
-    } catch { showNotice('Place search is unavailable.', 'error'); }
+      else showNotice(t('search.noMatch', { q }), 'error');
+    } catch { showNotice(t('search.unavailableShort'), 'error'); }
   });
 
-  // Native saved-places changes re-tint the web star button.
-  globalThis.__wxSyncStar = syncStarState;
+  // Native saved-places changes re-tint the web star button and refresh the sidebar.
+  globalThis.__wxSyncStar = () => { syncStarState(); if (sidebarOpen()) renderSidebar(); };
 
   // Native back handling (Android). Returning true keeps the app open.
   globalThis.__wxHandleBack = () => {
+    if (sidebarOpen()) { closeSidebar(); syncStarState(); return true; }
     if (anySheetOpen()) { closeSheets(); return true; }
     if (state.tab !== 'now') { setTab('now'); return true; }
     return false;
@@ -1154,7 +1434,7 @@ async function locateMe() {
     const coordinates = await browserLocation();
     let location;
     try { location = await reversePlace(coordinates.latitude, coordinates.longitude); }
-    catch { location = { ...coordinates, id: 'current', name: 'Your location', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }; }
+    catch { location = { ...coordinates, id: 'current', name: t('loading.your'), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }; }
     await loadLocation(location);
   } catch (error) {
     showNotice(error.message, 'error');
@@ -1164,5 +1444,5 @@ async function locateMe() {
 }
 
 initialise().catch((error) => {
-  setLoading(true, 'Something went wrong.', error.message, () => location.reload());
+  setLoading(true, t('loading.wrong'), error.message, () => location.reload());
 });

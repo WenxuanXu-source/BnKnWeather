@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-default-theme="dark">
+<html lang="en" data-theme="dark" data-default-theme="dark" data-lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,79 +19,106 @@
     try {
       const theme = localStorage.getItem('wx-theme') || 'dark';
       document.documentElement.dataset.theme = theme;
+      const lang = localStorage.getItem('wx-lang') === 'zh' ? 'zh' : 'en';
+      document.documentElement.dataset.lang = lang;
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
     } catch (_) {}
   </script>
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"WebApplication","name":"Wenxuan Xu Weather","url":"https://weather.wenxuanxu.uk/","applicationCategory":"WeatherApplication","operatingSystem":"Any","inLanguage":"en","description":"Current weather and a 16-day multi-source weather forecast with transparent consensus analysis and an Ensemble fit chart."}
   </script>
-  <link rel="stylesheet" href="styles.css?v=1.1.0">
-  <script type="module" src="src/app.js?v=1.1.0"></script>
+  <link rel="stylesheet" href="styles.css?v=1.3.0">
+  <script type="module" src="src/app.js?v=1.3.0"></script>
 </head>
 <body>
   <div class="app-shell" id="app-shell">
     <header class="topbar">
-      <button class="brand" id="brand-home" type="button" aria-label="Wenxuan Xu Weather home">
-        <span id="brand-logo"></span><span class="brand-name">Weather</span>
+      <button class="brand" id="brand-home" type="button" aria-label="Wenxuan Xu Weather home" data-i18n-aria="brand.home">
+        <span id="brand-logo"></span><span class="brand-name" data-i18n="brand.name">Weather</span>
       </button>
       <div class="actions">
-        <button class="ibtn" id="fav-toggle" type="button" aria-label="Saved places" title="Saved places"></button>
-        <button class="ibtn" id="refresh-button" type="button" aria-label="Refresh forecast" title="Refresh forecast"></button>
-        <button class="ibtn" id="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme"></button>
-        <button class="ibtn" id="widget-button" type="button" aria-label="Home-screen widget" title="Home-screen widget"></button>
+        <button class="ibtn" id="fav-toggle" type="button" aria-label="Saved places" title="Saved places" data-i18n-aria="top.places" data-i18n-title="top.places"></button>
+        <button class="ibtn" id="refresh-button" type="button" aria-label="Refresh forecast" title="Refresh forecast" data-i18n-aria="top.refresh" data-i18n-title="top.refresh"></button>
+        <button class="ibtn" id="share-button" type="button" aria-label="Share weather poster" title="Share weather poster" data-i18n-aria="top.share" data-i18n-title="top.share"></button>
+        <button class="ibtn" id="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme" data-i18n-aria="top.theme" data-i18n-title="top.theme"></button>
+        <button class="ibtn" id="widget-button" type="button" aria-label="Home-screen widget" title="Home-screen widget" data-i18n-aria="top.widget" data-i18n-title="top.widget"></button>
       </div>
     </header>
 
     <div class="page">
       <div class="locbar">
         <div class="loc-left">
-          <div class="eyebrow"><span class="dot"></span><span id="location-meta">Local weather</span></div>
+          <div class="eyebrow"><span class="dot"></span><span id="location-meta" data-i18n="loc.meta">Local weather</span></div>
           <div class="city-row">
-            <button class="city-open" id="city-open" type="button" aria-haspopup="dialog" aria-label="Change location">
+            <button class="city-open" id="city-open" type="button" aria-haspopup="dialog" aria-label="Change location" data-i18n-aria="loc.change">
               <span class="city-name" id="location-name">Weather</span><span class="chev">▾</span>
             </button>
-            <button class="mini-btn" id="locate-button" type="button" title="Use my current location"></button>
+            <button class="mini-btn" id="locate-button" type="button" title="Use my current location" data-i18n-title="loc.locateTitle"></button>
           </div>
         </div>
-        <div class="unit-pill" role="group" aria-label="Temperature unit">
+        <div class="unit-pill" role="group" aria-label="Temperature unit" data-i18n-aria="loc.unit">
           <button type="button" data-unit="C" aria-pressed="true">°C</button>
           <button type="button" data-unit="F" aria-pressed="false">°F</button>
         </div>
       </div>
 
-      <section class="tabview" id="view-now" data-view="now" aria-label="Now"></section>
-      <section class="tabview" id="view-hourly" data-view="hourly" aria-label="Hourly" hidden></section>
-      <section class="tabview" id="view-forecast" data-view="forecast" aria-label="Forecast" hidden></section>
-      <section class="tabview" id="view-ensemble" data-view="ensemble" aria-label="Ensemble" hidden></section>
-      <section class="tabview" id="view-models" data-view="models" aria-label="Models" hidden></section>
+      <section class="tabview" id="view-now" data-view="now" aria-label="Now" data-i18n-aria="nav.now"></section>
+      <section class="tabview" id="view-hourly" data-view="hourly" aria-label="Hourly" data-i18n-aria="nav.hourly" hidden></section>
+      <section class="tabview" id="view-forecast" data-view="forecast" aria-label="Forecast" data-i18n-aria="nav.forecast" hidden></section>
+      <section class="tabview" id="view-ensemble" data-view="ensemble" aria-label="Ensemble" data-i18n-aria="nav.ensemble" hidden></section>
+      <section class="tabview" id="view-models" data-view="models" aria-label="Models" data-i18n-aria="nav.models" hidden></section>
     </div>
 
-    <nav class="bottomnav" aria-label="Sections">
-      <button class="nav-item on" type="button" data-tab="now"><span class="ni-ic" data-nicon="sun"></span><span>Now</span></button>
-      <button class="nav-item" type="button" data-tab="hourly"><span class="ni-ic" data-nicon="clock"></span><span>Hourly</span></button>
-      <button class="nav-item" type="button" data-tab="forecast"><span class="ni-ic" data-nicon="cal"></span><span>Forecast</span></button>
-      <button class="nav-item" type="button" data-tab="ensemble"><span class="ni-ic" data-nicon="chart"></span><span>Ensemble</span></button>
-      <button class="nav-item" type="button" data-tab="models"><span class="ni-ic" data-nicon="layers"></span><span>Models</span></button>
+    <nav class="bottomnav" aria-label="Sections" data-i18n-aria="nav.sections">
+      <button class="nav-item on" type="button" data-tab="now"><span class="ni-ic" data-nicon="sun"></span><span data-i18n="nav.now">Now</span></button>
+      <button class="nav-item" type="button" data-tab="hourly"><span class="ni-ic" data-nicon="clock"></span><span data-i18n="nav.hourly">Hourly</span></button>
+      <button class="nav-item" type="button" data-tab="forecast"><span class="ni-ic" data-nicon="cal"></span><span data-i18n="nav.forecast">Forecast</span></button>
+      <button class="nav-item" type="button" data-tab="ensemble"><span class="ni-ic" data-nicon="chart"></span><span data-i18n="nav.ensemble">Ensemble</span></button>
+      <button class="nav-item" type="button" data-tab="models"><span class="ni-ic" data-nicon="layers"></span><span data-i18n="nav.models">Models</span></button>
     </nav>
 
     <div class="notice" id="notice" role="status" hidden></div>
 
     <section class="loading-state" id="loading" aria-live="polite">
       <div class="loading-logo" id="loading-logo"></div>
-      <p id="loading-text">Finding your location…</p>
-      <span id="loading-detail">Consulting international weather agencies</span>
-      <button class="primary-btn" id="retry-button" type="button" hidden>Try again</button>
+      <p id="loading-text" data-i18n="loading.finding">Finding your location…</p>
+      <span id="loading-detail" data-i18n="loading.consulting">Consulting international weather agencies</span>
+      <button class="primary-btn" id="retry-button" type="button" hidden data-i18n="loading.retry">Try again</button>
     </section>
 
-    <!-- Location, favorites, widget and method sheet -->
+    <!-- Saved-places sidebar (v1.3): quick switching between saved regions -->
+    <div class="sidebar-backdrop" id="sidebar" hidden>
+      <aside class="sidebar" role="dialog" aria-modal="true" aria-labelledby="sidebar-title">
+        <div class="sidebar-head">
+          <span id="sidebar-title" data-i18n="sidebar.title">Saved places</span>
+          <button class="ibtn close-btn" id="sidebar-close" type="button" aria-label="Close" data-i18n-aria="sheet.close"></button>
+        </div>
+        <button class="sidebar-save" id="sidebar-save" type="button"></button>
+        <div class="sidebar-list" id="sidebar-list"></div>
+        <div class="sidebar-foot">
+          <button class="sheet-btn" id="sidebar-locate" type="button"></button>
+          <button class="sheet-btn" id="sidebar-search" type="button"></button>
+          <div class="lang-row">
+            <span class="lang-label" data-i18n="lang.label">Language</span>
+            <div class="seg lang-seg" role="group" aria-label="Language" data-i18n-aria="lang.label">
+              <button type="button" data-setlang="en" data-i18n="lang.en">English</button>
+              <button type="button" data-setlang="zh" data-i18n="lang.zh">简体中文</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Location, favorites, widget, language and method sheet -->
     <div class="sheet-backdrop" id="location-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
       <div class="sheet">
         <div class="sheet-head">
-          <span id="sheet-title">Location &amp; settings</span>
-          <button class="ibtn close-btn" type="button" data-close="location-sheet" aria-label="Close"></button>
+          <span id="sheet-title" data-i18n="sheet.title">Location &amp; settings</span>
+          <button class="ibtn close-btn" type="button" data-close="location-sheet" aria-label="Close" data-i18n-aria="sheet.close"></button>
         </div>
         <form class="search-form" id="search-form" role="search" autocomplete="off">
-          <input id="place-search" type="search" placeholder="Search any city or place…" aria-label="Search any city or place" autocomplete="off" spellcheck="false">
-          <button class="primary-btn" type="submit">Search</button>
+          <input id="place-search" type="search" placeholder="Search any city or place…" aria-label="Search any city or place" autocomplete="off" spellcheck="false" data-i18n-placeholder="search.placeholder" data-i18n-aria="search.label">
+          <button class="primary-btn" type="submit" data-i18n="search.submit">Search</button>
         </form>
         <div class="search-results" id="search-results" hidden></div>
         <div class="sheet-actions">
@@ -100,14 +127,45 @@
         </div>
         <div class="web-fav-list" id="web-fav-list" hidden></div>
 
-        <div class="sheet-card" id="widget-card">
-          <div class="sheet-card-head"><b>Home-screen widget</b><span class="badge gold">4×2 · 2×2</span></div>
-          <p id="widget-help-text">See consensus temperature, model range and the next 4 days right on your Android home screen. Updates every 30 minutes and follows the location and unit chosen here.</p>
-          <button class="primary-btn full" id="widget-pin-btn" type="button">Add widget to home screen</button>
+        <div class="sheet-card lang-card">
+          <div class="sheet-card-head"><b data-i18n="lang.label">Language</b></div>
+          <div class="seg lang-seg" role="group" aria-label="Language">
+            <button type="button" data-setlang="en" data-i18n="lang.en">English</button>
+            <button type="button" data-setlang="zh" data-i18n="lang.zh">简体中文</button>
+          </div>
         </div>
 
-        <button class="sheet-link" id="method-open" type="button">Sources &amp; method <span>›</span></button>
-        <p class="sheet-foot">Wenxuan Xu Weather · weather.wenxuanxu.uk</p>
+        <div class="sheet-card" id="widget-card">
+          <div class="sheet-card-head"><b data-i18n="widget.title">Home-screen widget</b><span class="badge gold">4×2 · 2×2</span></div>
+          <p id="widget-help-text" data-i18n="widget.help">See consensus temperature, model range and the next 4 days right on your Android home screen. Updates every 30 minutes and follows the location and unit chosen here.</p>
+          <button class="primary-btn full" id="widget-pin-btn" type="button" data-i18n="widget.pin">Add widget to home screen</button>
+        </div>
+
+        <button class="sheet-link" id="method-open" type="button"><span data-i18n="method.open">Sources &amp; method</span> <span>›</span></button>
+        <p class="sheet-foot" data-i18n="sheet.foot">Wenxuan Xu Weather · weather.wenxuanxu.uk</p>
+      </div>
+    </div>
+
+    <!-- Share poster sheet (v1.3) -->
+    <div class="sheet-backdrop" id="share-sheet" role="dialog" aria-modal="true" aria-labelledby="share-title" hidden>
+      <div class="sheet share-panel">
+        <div class="sheet-head">
+          <span id="share-title" data-i18n="share.title">Share weather poster</span>
+          <button class="ibtn close-btn" type="button" data-close="share-sheet" aria-label="Close" data-i18n-aria="sheet.close"></button>
+        </div>
+        <div class="seg share-seg" role="group" aria-label="Poster kind" data-i18n-aria="share.kindLabel">
+          <button type="button" data-share="today" class="on" data-i18n="share.today">Today</button>
+          <button type="button" data-share="forecast" data-i18n="share.forecast">Forecast</button>
+        </div>
+        <p class="share-desc" id="share-desc" data-i18n="share.todayDesc">Current temperature &amp; condition with an hourly temperature curve.</p>
+        <div class="poster-stage" id="poster-stage">
+          <canvas id="poster-canvas" width="1080" height="1920" aria-label="Weather poster preview" data-i18n-aria="share.previewAria"></canvas>
+          <div class="poster-loading" id="poster-loading" hidden><span data-i18n="share.generating">Rendering poster…</span></div>
+        </div>
+        <div class="share-actions">
+          <button class="primary-btn" id="poster-share-btn" type="button" data-i18n="share.share">Share image</button>
+          <button class="sheet-btn" id="poster-save-btn" type="button" data-i18n="share.save">Save image</button>
+        </div>
       </div>
     </div>
 
@@ -115,24 +173,24 @@
     <div class="sheet-backdrop" id="method-sheet" role="dialog" aria-modal="true" aria-labelledby="method-sheet-title" hidden>
       <div class="sheet">
         <div class="sheet-head">
-          <span id="method-sheet-title">Sources &amp; method</span>
-          <button class="ibtn close-btn" type="button" data-close="method-sheet" aria-label="Close"></button>
+          <span id="method-sheet-title" data-i18n="method.title">Sources &amp; method</span>
+          <button class="ibtn close-btn" type="button" data-close="method-sheet" aria-label="Close" data-i18n-aria="sheet.close"></button>
         </div>
         <div class="method-body">
-          <h3>Transparent by design</h3>
-          <p>Every agency remains visible. The gold consensus line uses a family-weighted median for temperature and weighted votes for conditions, so several versions of the same modelling system do not outvote independent agencies.</p>
-          <p>“Confidence” combines temperature spread, condition consensus, source coverage and lead time; it is a guide, not a calibrated probability of being correct. It is capped at 60% with one independent model family and 80% with two.</p>
-          <p id="calibration-explanation">Initial weights are conservative editorial priors, not claimed accuracy scores.</p>
-          <p>The Ensemble chart plots each global model’s own daily forecast without smoothing distortion, and merges their streams into the gold consensus. Tap a model chip below the chart to isolate its line.</p>
-          <h4>Providers</h4>
+          <h3 data-i18n="method.h3">Transparent by design</h3>
+          <p data-i18n="method.p1">Every agency remains visible. The gold consensus line uses a family-weighted median for temperature and weighted votes for conditions, so several versions of the same modelling system do not outvote independent agencies.</p>
+          <p data-i18n="method.p2">“Confidence” combines temperature spread, condition consensus, source coverage and lead time; it is a guide, not a calibrated probability of being correct. It is capped at 60% with one independent model family and 80% with two.</p>
+          <p id="calibration-explanation" data-i18n="method.p3">Initial weights are conservative editorial priors, not claimed accuracy scores.</p>
+          <p data-i18n="method.p4">The Ensemble chart plots each global model’s own daily forecast without smoothing distortion, and merges their streams into the gold consensus. Tap a model chip below the chart to isolate its line.</p>
+          <h4 data-i18n="method.h4">Providers</h4>
           <div class="provider-grid" id="provider-list"></div>
-          <p class="method-small">Data from Open-Meteo, MET Norway, US NWS, Hong Kong Observatory and Environment Canada where applicable. Place search by Open-Meteo; reverse geocoding by BigDataCloud.</p>
+          <p class="method-small" data-i18n="method.small">Data from Open-Meteo, MET Norway, US NWS, Hong Kong Observatory and Environment Canada where applicable. Place search by Open-Meteo; reverse geocoding by BigDataCloud.</p>
         </div>
       </div>
     </div>
 
     <div class="toast" id="toast" role="status" hidden></div>
   </div>
-  <noscript><div class="noscript">JavaScript is required to retrieve live weather forecasts.</div></noscript>
+  <noscript><div class="noscript" data-i18n="noscript">JavaScript is required to retrieve live weather forecasts.</div></noscript>
 </body>
 </html>

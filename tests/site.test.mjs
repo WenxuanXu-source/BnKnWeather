@@ -50,8 +50,8 @@ test('android widget resources are wired up', async () => {
   assert.match(activity, /onWidgetData/);
   assert.doesNotMatch(activity, /目前/, 'native favorites strings are English now');
   const gradle = await readFile(new URL('../android/app/build.gradle.kts', import.meta.url), 'utf8');
-  assert.match(gradle, /versionName = "1\.1\.0"/);
-  assert.match(gradle, /versionCode = 3/);
+  assert.match(gradle, /versionName = "1\.3\.0"/);
+  assert.match(gradle, /versionCode = 4/);
 });
 
 test('future custom domain and Pages files are configured', async () => {
@@ -87,4 +87,91 @@ test('required weather source links are present', async () => {
   for (const id of ['ecmwf_ifs025', 'icon_seamless', 'gfs_seamless', 'jma_seamless', 'ukmo_seamless', 'meteofrance_seamless', 'gem_seamless', 'cma_grapes_global', 'metno_locationforecast', 'nws_forecast', 'hko_forecast', 'eccc_forecast']) {
     assert.ok(providers.includes(`id: '${id}'`) || providers.includes(`'${id}'`), `Missing ${id}`);
   }
+});
+
+/* ---------------- v1.3: bilingual, sidebar, share posters ---------------- */
+
+test('v1.3 bilingual layer has full EN/ZH key parity and CJK webfonts', async () => {
+  const { STRINGS } = await import('../site/src/i18n.js');
+  const enKeys = Object.keys(STRINGS.en).sort();
+  const zhKeys = Object.keys(STRINGS.zh).sort();
+  assert.deepEqual(zhKeys, enKeys, 'ZH dictionary must cover every EN key');
+  for (const key of enKeys) {
+    assert.ok(STRINGS.zh[key].length > 0 || STRINGS.en[key].length === 0, `empty ZH value for ${key}`);
+  }
+  const css = await text('styles.css');
+  assert.match(css, /font-family: "WxKai"/);
+  assert.match(css, /font-family: "WxSong"/);
+  assert.match(css, /html\[data-lang="zh"\]/);
+  assert.match(css, /--kai:/);
+  for (const font of ['fonts/kai.woff2', 'fonts/song.woff2']) {
+    const bytes = await readFile(new URL(font, root));
+    assert.ok(bytes.length > 100000, `${font} must be a real subsetted CJK font`);
+    assert.equal(bytes.subarray(0, 4).toString('ascii'), 'wOF2');
+  }
+  const html = await text('index.html');
+  assert.match(html, /data-setlang="zh"/);
+  assert.match(html, /data-setlang="en"/);
+  assert.match(html, /localStorage\.getItem\('wx-lang'\)/, 'boot script must apply persisted language early');
+});
+
+test('v1.3 saved-places sidebar is wired on web and native', async () => {
+  const html = await text('index.html');
+  for (const id of ['sidebar', 'sidebar-save', 'sidebar-list', 'sidebar-locate', 'sidebar-search', 'sidebar-close']) {
+    assert.match(html, new RegExp(`id="${id}"`), `missing #${id}`);
+  }
+  const app = await text('src/app.js');
+  assert.match(app, /function renderSidebar/);
+  assert.match(app, /wx-place-cache-v1/, 'sidebar rows show cached temperatures');
+  assert.match(app, /bridge\.getFavorites|bridge\?\.getFavorites/);
+  assert.match(app, /addFavorite/);
+  assert.match(app, /removeFavorite/);
+  const activity = await readFile(new URL('../android/app/src/main/java/uk/wenxuanxu/weather/MainActivity.java', import.meta.url), 'utf8');
+  assert.match(activity, /public String getFavorites\(\)/);
+  assert.match(activity, /public void addFavorite\(/);
+  assert.match(activity, /public void removeFavorite\(/);
+});
+
+test('v1.3 share posters render both kinds and reach the native share/save bridge', async () => {
+  const html = await text('index.html');
+  assert.match(html, /id="share-button"/);
+  assert.match(html, /id="share-sheet"/);
+  assert.match(html, /id="poster-canvas" width="1080" height="1920"/);
+  assert.match(html, /data-share="today"/);
+  assert.match(html, /data-share="forecast"/);
+  assert.match(html, /id="poster-share-btn"/);
+  assert.match(html, /id="poster-save-btn"/);
+  const share = await text('src/share.js');
+  assert.match(share, /async function drawToday/);
+  assert.match(share, /async function drawForecast/);
+  assert.match(share, /monotonePath/);
+  assert.match(share, /polyBand/);
+  assert.match(share, /export async function renderPoster/);
+  assert.match(share, /export function posterBlob/);
+  const app = await text('src/app.js');
+  assert.match(app, /renderPosterPreview/);
+  assert.match(app, /sharePoster/);
+  assert.match(app, /savePoster/);
+  const activity = await readFile(new URL('../android/app/src/main/java/uk/wenxuanxu/weather/MainActivity.java', import.meta.url), 'utf8');
+  assert.match(activity, /public void sharePoster\(/);
+  assert.match(activity, /public void savePoster\(/);
+  assert.match(activity, /FileProvider\.getUriForFile/);
+  assert.match(activity, /MediaStore\.Images\.Media\.EXTERNAL_CONTENT_URI/);
+  const manifest = await readFile(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
+  assert.match(manifest, /androidx\.core\.content\.FileProvider/);
+  assert.match(manifest, /@\xml\/file_paths/);
+  await readFile(new URL('../android/app/src/main/res/xml/file_paths.xml', import.meta.url));
+});
+
+test('v1.3 widget follows the app language', async () => {
+  const app = await text('src/app.js');
+  assert.match(app, /snapshot\.lang = getLang\(\)/);
+  const loader = await readFile(new URL('../android/app/src/main/java/uk/wenxuanxu/weather/WidgetDataLoader.java', import.meta.url), 'utf8');
+  assert.match(loader, /String lang, int days/);
+  assert.match(loader, /describeZh/);
+  assert.match(loader, /今日/);
+  const provider = await readFile(new URL('../android/app/src/main/java/uk/wenxuanxu/weather/WeatherWidgetProvider.java', import.meta.url), 'utf8');
+  assert.match(provider, /KEY_LANG/);
+  assert.match(provider, /currentLang/);
+  assert.match(provider, /未来 4 天/);
 });

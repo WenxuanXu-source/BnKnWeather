@@ -51,7 +51,7 @@ final class WidgetDataLoader {
     }
 
     static JSONObject fetch(double latitude, double longitude, String name, String region, String country,
-                            String countryCode, String timeZone, String unit, boolean dark, int days)
+                            String countryCode, String timeZone, String unit, boolean dark, String lang, int days)
             throws IOException, JSONException {
         StringBuilder models = new StringBuilder();
         for (Object[] model : MODELS) {
@@ -78,6 +78,7 @@ final class WidgetDataLoader {
         String resolvedZone = root.optString("timezone", timeZone == null || timeZone.isEmpty() ? "UTC" : timeZone);
 
         boolean fahrenheit = "F".equalsIgnoreCase(unit);
+        boolean zh = "zh".equalsIgnoreCase(lang);
         JSONArray outDays = new JSONArray();
         double day0HighMin = Double.NaN;
         double day0HighMax = Double.NaN;
@@ -141,7 +142,7 @@ final class WidgetDataLoader {
             }
 
             JSONObject day = new JSONObject();
-            day.put("label", dayLabel(times.optString(d), d, resolvedZone));
+            day.put("label", dayLabel(times.optString(d), d, resolvedZone, zh));
             day.put("hi", Math.round(toDisplay(high, fahrenheit)));
             day.put("lo", Math.round(toDisplay(low, fahrenheit)));
             day.put("code", code);
@@ -167,12 +168,14 @@ final class WidgetDataLoader {
         snapshot.put("timeZone", resolvedZone);
         snapshot.put("unit", fahrenheit ? "F" : "C");
         snapshot.put("dark", dark);
+        snapshot.put("lang", zh ? "zh" : "en");
         snapshot.put("updatedAt", formatNow(resolvedZone));
         snapshot.put("temp", currentTemp != null ? Math.round(toDisplay(currentTemp, fahrenheit)) : JSONObject.NULL);
         snapshot.put("feels", feels != null ? Math.round(toDisplay(feels, fahrenheit))
             : (currentTemp != null ? Math.round(toDisplay(currentTemp, fahrenheit)) : JSONObject.NULL));
         snapshot.put("code", currentCode != null ? currentCode : day0Code);
-        snapshot.put("cond", describe(currentCode != null ? currentCode : day0Code));
+        snapshot.put("cond", zh ? describeZh(currentCode != null ? currentCode : day0Code)
+            : describe(currentCode != null ? currentCode : day0Code));
         snapshot.put("hi", Math.round(toDisplay(day0High, fahrenheit)));
         snapshot.put("lo", Math.round(toDisplay(day0Low, fahrenheit)));
         snapshot.put("hMin", Double.isNaN(day0HighMin) ? JSONObject.NULL : Math.round(toDisplay(day0HighMin, fahrenheit)));
@@ -182,7 +185,7 @@ final class WidgetDataLoader {
         for (Object[] model : MODELS) {
             if (numberAt(daily, "temperature_2m_max_" + model[0], 0) != null) modelCount++;
         }
-        snapshot.put("agree", agreementLabel(day0Families.size(), modelCount));
+        snapshot.put("agree", agreementLabel(day0Families.size(), modelCount, zh));
         snapshot.put("sources", modelCount);
         snapshot.put("families", day0Families.size());
         snapshot.put("days", outDays);
@@ -190,12 +193,12 @@ final class WidgetDataLoader {
     }
 
     /** Same wording the site uses (core.js agreementLabel), derived from model-family coverage. */
-    private static String agreementLabel(int families, int sources) {
-        if (sources == 0) return "Low agreement";
-        if (families >= 6) return "Strong agreement";
-        if (families >= 4) return "Good agreement";
-        if (families >= 2) return "Mixed signals";
-        return "Low agreement";
+    private static String agreementLabel(int families, int sources, boolean zh) {
+        if (sources == 0) return zh ? "一致性低" : "Low agreement";
+        if (families >= 6) return zh ? "高度一致" : "Strong agreement";
+        if (families >= 4) return zh ? "较为一致" : "Good agreement";
+        if (families >= 2) return zh ? "信号分歧" : "Mixed signals";
+        return zh ? "一致性低" : "Low agreement";
     }
 
     private static JSONObject get(String url) throws IOException, JSONException {
@@ -279,17 +282,25 @@ final class WidgetDataLoader {
         return fahrenheit ? celsius * 9 / 5 + 32 : celsius;
     }
 
-    private static String dayLabel(String isoDate, int index, String zone) {
-        if (index == 0) return "Today";
-        if (isoDate == null || isoDate.length() < 10) return "Day " + (index + 1);
+    private static final String[] WEEKDAYS_ZH = {"周日", "周一", "周二", "周三", "周四", "周五", "周六"};
+
+    private static String dayLabel(String isoDate, int index, String zone, boolean zh) {
+        if (index == 0) return zh ? "今日" : "Today";
+        if (isoDate == null || isoDate.length() < 10) return (zh ? "第" : "Day ") + (index + 1) + (zh ? "天" : "");
         try {
             SimpleDateFormat parse = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            parse.setTimeZone(TimeZone.getTimeZone("UTC"));
+            Date date = parse.parse(isoDate.substring(0, 10));
+            if (zh) {
+                java.util.Calendar calendar = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC"));
+                calendar.setTime(date);
+                return WEEKDAYS_ZH[calendar.get(java.util.Calendar.DAY_OF_WEEK) - 1];
+            }
             SimpleDateFormat out = new SimpleDateFormat("EEE", Locale.US);
             out.setTimeZone(TimeZone.getTimeZone(zone));
-            parse.setTimeZone(TimeZone.getTimeZone("UTC"));
-            return out.format(parse.parse(isoDate.substring(0, 10)));
+            return out.format(date);
         } catch (Exception e) {
-            return "Day " + (index + 1);
+            return (zh ? "第" : "Day ") + (index + 1) + (zh ? "天" : "");
         }
     }
 
@@ -313,6 +324,23 @@ final class WidgetDataLoader {
         if (code == 85 || code == 86) return "Snow showers";
         if (code >= 95) return "Thunderstorm";
         return "Cloudy";
+    }
+
+    /** Simplified-Chinese condition wording, mirroring describe(). */
+    static String describeZh(int code) {
+        if (code == 0) return "晴";
+        if (code == 1) return "大致晴";
+        if (code == 2) return "局部多云";
+        if (code == 3) return "阴";
+        if (code == 45 || code == 48) return "雾";
+        if (code >= 51 && code <= 57) return "毛毛雨";
+        if (code >= 61 && code <= 65) return "雨";
+        if (code == 66 || code == 67) return "冻雨";
+        if (code >= 71 && code <= 77) return "雪";
+        if (code >= 80 && code <= 82) return "阵雨";
+        if (code == 85 || code == 86) return "阵雪";
+        if (code >= 95) return "雷暴";
+        return "多云";
     }
 
     static int iconFor(int code) {

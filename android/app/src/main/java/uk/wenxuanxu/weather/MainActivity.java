@@ -174,6 +174,23 @@ public class MainActivity extends Activity {
             offlinePanel.setVisibility(View.VISIBLE);
         }
 
+        // The WebView HTTP cache can hold the previous version's index.html (module ?v= busting
+        // does not cover the document itself). Drop it once per app upgrade so the new shell loads.
+        if (webView != null) {
+            SharedPreferences upgradePrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            int lastCode = upgradePrefs.getInt("wx_app_version_code", 0);
+            int nowCode;
+            try {
+                nowCode = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            } catch (Exception e) {
+                nowCode = lastCode;
+            }
+            if (lastCode != nowCode) {
+                webView.clearCache(true);
+                upgradePrefs.edit().putInt("wx_app_version_code", nowCode).apply();
+            }
+        }
+
         btnLocate.setOnClickListener(v -> triggerLocate());
         btnFavorites.setOnClickListener(v -> toggleFavoritesPanel(!favoritesOpen));
         btnRefresh.setOnClickListener(v -> triggerRefresh());

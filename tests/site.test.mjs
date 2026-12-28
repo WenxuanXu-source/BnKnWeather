@@ -50,8 +50,8 @@ test('android widget resources are wired up', async () => {
   assert.match(activity, /onWidgetData/);
   assert.doesNotMatch(activity, /目前/, 'native favorites strings are English now');
   const gradle = await readFile(new URL('../android/app/build.gradle.kts', import.meta.url), 'utf8');
-  assert.match(gradle, /versionName = "1\.3\.0"/);
-  assert.match(gradle, /versionCode = 4/);
+  assert.match(gradle, /versionName = "1\.4\.0"/);
+  assert.match(gradle, /versionCode = 5/);
 });
 
 test('future custom domain and Pages files are configured', async () => {
@@ -91,18 +91,21 @@ test('required weather source links are present', async () => {
 
 /* ---------------- v1.3: bilingual, sidebar, share posters ---------------- */
 
-test('v1.3 bilingual layer has full EN/ZH key parity and CJK webfonts', async () => {
+test('v1.4 trilingual layer has full EN/ZH/TW key parity and CJK webfonts', async () => {
   const { STRINGS } = await import('../site/src/i18n.js');
   const enKeys = Object.keys(STRINGS.en).sort();
-  const zhKeys = Object.keys(STRINGS.zh).sort();
-  assert.deepEqual(zhKeys, enKeys, 'ZH dictionary must cover every EN key');
-  for (const key of enKeys) {
-    assert.ok(STRINGS.zh[key].length > 0 || STRINGS.en[key].length === 0, `empty ZH value for ${key}`);
+  for (const lang of ['zh', 'tw']) {
+    assert.deepEqual(Object.keys(STRINGS[lang]).sort(), enKeys, `${lang} dictionary must cover every EN key`);
+    for (const key of enKeys) {
+      assert.ok(STRINGS[lang][key].length > 0 || STRINGS.en[key].length === 0, `empty ${lang} value for ${key}`);
+    }
   }
+  assert.equal(STRINGS.tw['brand.name'], '天氣');
+  assert.equal(STRINGS.zh['brand.name'], '天气');
   const css = await text('styles.css');
   assert.match(css, /font-family: "WxKai"/);
   assert.match(css, /font-family: "WxSong"/);
-  assert.match(css, /html\[data-lang="zh"\]/);
+  assert.match(css, /html:is\(\[data-lang="zh"\], \[data-lang="tw"\]\)/, 'kai/song rules must cover both Chinese variants');
   assert.match(css, /--kai:/);
   for (const font of ['fonts/kai.woff2', 'fonts/song.woff2']) {
     const bytes = await readFile(new URL(font, root));
@@ -111,8 +114,46 @@ test('v1.3 bilingual layer has full EN/ZH key parity and CJK webfonts', async ()
   }
   const html = await text('index.html');
   assert.match(html, /data-setlang="zh"/);
+  assert.match(html, /data-setlang="tw"/);
   assert.match(html, /data-setlang="en"/);
   assert.match(html, /localStorage\.getItem\('wx-lang'\)/, 'boot script must apply persisted language early');
+});
+
+test('v1.4 Traditional Chinese localisation helpers', async () => {
+  const i18n = await import('../site/src/i18n.js');
+  i18n.setLang('tw');
+  assert.equal(i18n.isZh(), true);
+  assert.equal(i18n.isHant(), true);
+  assert.equal(i18n.loc('Overcast'), '陰');
+  assert.equal(i18n.loc('Rain at times'), '間歇有雨');
+  assert.equal(i18n.weekdayShort('2026-12-28'), '週一');
+  assert.equal(i18n.t('sidebar.title'), '收藏地點');
+  assert.match(i18n.posterFonts().display, /WxKai/);
+  i18n.setLang('zh');
+  assert.equal(i18n.loc('Overcast'), '阴');
+  assert.equal(i18n.weekdayShort('2026-12-28'), '周一');
+  i18n.setLang('en');
+  assert.equal(i18n.loc('Overcast'), 'Overcast');
+});
+
+test('v1.4 brand icon opens the sidebar and the star saves the current place', async () => {
+  const html = await text('index.html');
+  assert.match(html, /id="brand-chev"/);
+  assert.match(html, /id="brand-home"[^>]*data-i18n-aria="top\.places"/);
+  const app = await text('src/app.js');
+  assert.match(app, /el\('brand-home'\)\.addEventListener\('click', \(\) => \{ sidebarOpen\(\) \? closeSidebar\(\) : openSidebar\(\); \}\)/);
+  assert.match(app, /el\('fav-toggle'\)\.addEventListener\('click', toggleSaveCurrent\)/);
+  assert.match(app, /btn\.classList\.toggle\('starred', saved\)/);
+  const css = await text('styles.css');
+  assert.match(css, /\.brand-chev/);
+});
+
+test('v1.4 poster footer drops the tagline line', async () => {
+  const share = await text('src/share.js');
+  assert.doesNotMatch(share, /poster\.tagline/);
+  assert.match(share, /drawFooter\(ctx, data, fonts, 1816\)/);
+  const { STRINGS } = await import('../site/src/i18n.js');
+  for (const lang of ['en', 'zh', 'tw']) assert.equal(STRINGS[lang]['poster.tagline'], undefined);
 });
 
 test('v1.3 saved-places sidebar is wired on web and native', async () => {
@@ -169,9 +210,11 @@ test('v1.3 widget follows the app language', async () => {
   const loader = await readFile(new URL('../android/app/src/main/java/uk/wenxuanxu/weather/WidgetDataLoader.java', import.meta.url), 'utf8');
   assert.match(loader, /String lang, int days/);
   assert.match(loader, /describeZh/);
+  assert.match(loader, /describeTw/);
   assert.match(loader, /今日/);
   const provider = await readFile(new URL('../android/app/src/main/java/uk/wenxuanxu/weather/WeatherWidgetProvider.java', import.meta.url), 'utf8');
   assert.match(provider, /KEY_LANG/);
   assert.match(provider, /currentLang/);
   assert.match(provider, /未来 4 天/);
+  assert.match(provider, /未來 4 天/);
 });

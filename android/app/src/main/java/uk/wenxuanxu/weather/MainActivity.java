@@ -1098,13 +1098,19 @@ public class MainActivity extends Activity {
     }
 
     private boolean posterZh() {
-        return "zh".equals(WeatherWidgetProvider.currentLang(this));
+        String lang = WeatherWidgetProvider.currentLang(this);
+        return "zh".equals(lang) || "tw".equals(lang);
+    }
+
+    private boolean posterTw() {
+        return "tw".equals(WeatherWidgetProvider.currentLang(this));
     }
 
     /** Writes the poster into the cache and fires the system share sheet (FileProvider URI). */
     private void sharePosterBytes(byte[] bytes, String filename) {
         EXECUTOR_POSTER.execute(() -> {
             boolean zh = posterZh();
+            boolean tw = posterTw();
             try {
                 File dir = new File(getCacheDir(), "posters");
                 if (!dir.exists() && !dir.mkdirs()) throw new IOException("cannot create poster cache");
@@ -1117,18 +1123,18 @@ public class MainActivity extends Activity {
                 send.setType("image/png");
                 send.putExtra(Intent.EXTRA_STREAM, uri);
                 send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                String title = zh ? "分享天气海报" : "Share weather poster";
+                String title = tw ? "分享天氣海報" : zh ? "分享天气海报" : "Share weather poster";
                 mainHandler.post(() -> {
                     try {
                         startActivity(Intent.createChooser(send, title));
                     } catch (Exception e) {
-                        Toast.makeText(this, zh ? "海报分享失败，请重试。" : "Could not share the poster. Please try again.",
+                        Toast.makeText(this, tw ? "海報分享失敗，請重試。" : zh ? "海报分享失败，请重试。" : "Could not share the poster. Please try again.",
                             Toast.LENGTH_SHORT).show();
                     }
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> Toast.makeText(this,
-                    zh ? "海报分享失败，请重试。" : "Could not share the poster. Please try again.",
+                    tw ? "海報分享失敗，請重試。" : zh ? "海报分享失败，请重试。" : "Could not share the poster. Please try again.",
                     Toast.LENGTH_SHORT).show());
             }
         });
@@ -1137,6 +1143,7 @@ public class MainActivity extends Activity {
     /** Saves the poster into the system gallery (Pictures/Weather). Runs on EXECUTOR_POSTER. */
     private void savePosterBytes(byte[] bytes, String filename) {
         boolean zh = posterZh();
+        boolean tw = posterTw();
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ContentValues values = new ContentValues();
@@ -1161,10 +1168,10 @@ public class MainActivity extends Activity {
                 if (inserted == null) throw new IOException("insertImage returned null");
             }
             mainHandler.post(() -> Toast.makeText(this,
-                zh ? "海报已保存到相册" : "Poster saved to your gallery", Toast.LENGTH_SHORT).show());
+                tw ? "海報已儲存到相簿" : zh ? "海报已保存到相册" : "Poster saved to your gallery", Toast.LENGTH_SHORT).show());
         } catch (Exception e) {
             mainHandler.post(() -> Toast.makeText(this,
-                zh ? "海报保存失败，请重试。" : "Could not save the poster. Please try again.",
+                tw ? "海報儲存失敗，請重試。" : zh ? "海报保存失败，请重试。" : "Could not save the poster. Please try again.",
                 Toast.LENGTH_SHORT).show());
         }
     }
@@ -1294,7 +1301,7 @@ public class MainActivity extends Activity {
             final byte[] bytes = decodePoster(dataUrl);
             if (bytes == null) {
                 mainHandler.post(() -> Toast.makeText(MainActivity.this,
-                    posterZh() ? "海报数据无效。" : "Poster data was invalid.", Toast.LENGTH_SHORT).show());
+                    posterTw() ? "海報資料無效。" : posterZh() ? "海报数据无效。" : "Poster data was invalid.", Toast.LENGTH_SHORT).show());
                 return;
             }
             final String filename = sanitizePosterName(name);
@@ -1307,7 +1314,7 @@ public class MainActivity extends Activity {
             final byte[] bytes = decodePoster(dataUrl);
             if (bytes == null) {
                 mainHandler.post(() -> Toast.makeText(MainActivity.this,
-                    posterZh() ? "海报数据无效。" : "Poster data was invalid.", Toast.LENGTH_SHORT).show());
+                    posterTw() ? "海報資料無效。" : posterZh() ? "海报数据无效。" : "Poster data was invalid.", Toast.LENGTH_SHORT).show());
                 return;
             }
             final String filename = sanitizePosterName(name);

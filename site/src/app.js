@@ -7,16 +7,16 @@ import {
 import { bestHourlySource, getForecastSources } from './weather.js';
 import { loadGlobalCalibration, rememberForecasts, verifyStoredForecasts } from './calibration.js';
 import { browserLocation, locationFromUrl, reversePlace, savedLocation, saveLocation, searchPlaces, updateLocationUrl } from './geocoding.js';
-import { escapeHtml, uiIcon, weatherIcon, brandLogoSvg } from './icons.js?v=1.3.0';
+import { escapeHtml, uiIcon, weatherIcon, brandLogoSvg } from './icons.js?v=1.4.0';
 import {
   buildModelSeries, buildWidgetSnapshot, chipName, fmtMD,
   monotonePath, polyBand, polyPath, shortDesc, specialDayTag, tableName
-} from './ensemble.js?v=1.3.0';
+} from './ensemble.js?v=1.4.0';
 import {
   t, loc, isZh, getLang, setLang, applyLangAttr,
   weekdayShort, weekdayLong, monthDay, localTimeLabel, clockLabel
-} from './i18n.js?v=1.3.0';
-import { renderPoster, posterBlob, posterFilename } from './share.js?v=1.3.0';
+} from './i18n.js?v=1.4.0';
+import { renderPoster, posterBlob, posterFilename } from './share.js?v=1.4.0';
 
 const DEFAULT_LOCATION = {
   id: 'london', name: 'London', region: 'England, United Kingdom', country: 'United Kingdom', countryCode: 'GB',
@@ -105,7 +105,8 @@ function applyStaticI18n() {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
   });
-  document.title = isZh() ? '天气 — 更清晰的预报' : 'Wenxuan Xu Weather — A clearer forecast';
+  document.title = getLang() === 'tw' ? '天氣 — 更清晰的預報'
+    : isZh() ? '天气 — 更清晰的预报' : 'Wenxuan Xu Weather — A clearer forecast';
 }
 
 function switchLang(lang) {
@@ -172,6 +173,7 @@ function setLoading(visible, title = t('loading.reading'), detail = t('loading.c
 // labels and text buttons stay in the active language.
 function seedChrome() {
   el('brand-logo').innerHTML = brandLogoSvg(29);
+  el('brand-chev').innerHTML = uiIcon('chevron');
   el('loading-logo').innerHTML = brandLogoSvg(64);
   el('refresh-button').innerHTML = uiIcon('refresh');
   el('share-button').innerHTML = uiIcon('share');
@@ -1139,8 +1141,12 @@ function toggleSaveCurrent() {
 function syncStarState() {
   const btn = el('fav-toggle');
   const saved = isCurrentSaved();
-  btn.classList.toggle('starred', saved || sidebarOpen());
-  btn.innerHTML = uiIcon(saved || sidebarOpen() ? 'star_filled' : 'star');
+  // v1.4: the star saves/un-saves the current place; the brand icon opens the sidebar.
+  btn.classList.toggle('starred', saved);
+  btn.innerHTML = uiIcon(saved ? 'star_filled' : 'star');
+  const label = saved ? t('sidebar.unsave') : t('sidebar.save');
+  btn.setAttribute('aria-label', label);
+  btn.title = label;
 }
 
 function pinWidget() {
@@ -1279,7 +1285,7 @@ async function sharePoster() {
     }
     const file = new File([blob], filename, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: t('poster.brand'), text: t('poster.tagline') });
+      await navigator.share({ files: [file], title: t('poster.brand'), text: t('poster.site') });
       showToast(t('share.shared'));
       return;
     }
@@ -1323,7 +1329,7 @@ function bindEvents() {
   document.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
   el('theme-toggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
   el('refresh-button').addEventListener('click', refresh);
-  el('fav-toggle').addEventListener('click', () => { sidebarOpen() ? closeSidebar() : openSidebar(); syncStarState(); });
+  el('fav-toggle').addEventListener('click', toggleSaveCurrent);
   el('share-button').addEventListener('click', () => openSheet('share-sheet'));
   el('widget-button').addEventListener('click', () => {
     openSheet('location-sheet');
@@ -1331,7 +1337,8 @@ function bindEvents() {
   });
   el('widget-pin-btn').addEventListener('click', pinWidget);
   el('city-open').addEventListener('click', () => openSheet('location-sheet'));
-  el('brand-home').addEventListener('click', () => setTab('now'));
+  // v1.4: the brand icon (top-left) is the sidebar trigger.
+  el('brand-home').addEventListener('click', () => { sidebarOpen() ? closeSidebar() : openSidebar(); });
   el('locate-button').addEventListener('click', locateMe);
   el('sheet-locate').addEventListener('click', async () => { closeSheets(); await locateMe(); });
   el('sheet-favorites').addEventListener('click', () => openSidebar());

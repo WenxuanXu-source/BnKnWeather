@@ -19,25 +19,25 @@
     try {
       const theme = localStorage.getItem('wx-theme') || 'dark';
       document.documentElement.dataset.theme = theme;
-      const lang = localStorage.getItem('wx-lang') === 'zh' ? 'zh' : 'en';
+      const lang = ['zh', 'tw'].includes(localStorage.getItem('wx-lang')) ? localStorage.getItem('wx-lang') : 'en';
       document.documentElement.dataset.lang = lang;
-      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : 'en';
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang === 'tw' ? 'zh-Hant' : 'en';
     } catch (_) {}
   </script>
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"WebApplication","name":"Wenxuan Xu Weather","url":"https://weather.wenxuanxu.uk/","applicationCategory":"WeatherApplication","operatingSystem":"Any","inLanguage":"en","description":"Current weather and a 16-day multi-source weather forecast with transparent consensus analysis and an Ensemble fit chart."}
   </script>
-  <link rel="stylesheet" href="styles.css?v=1.3.0">
-  <script type="module" src="src/app.js?v=1.3.0"></script>
+  <link rel="stylesheet" href="styles.css?v=1.4.0">
+  <script type="module" src="src/app.js?v=1.4.0"></script>
 </head>
 <body>
   <div class="app-shell" id="app-shell">
     <header class="topbar">
-      <button class="brand" id="brand-home" type="button" aria-label="Wenxuan Xu Weather home" data-i18n-aria="brand.home">
-        <span id="brand-logo"></span><span class="brand-name" data-i18n="brand.name">Weather</span>
+      <button class="brand" id="brand-home" type="button" aria-label="Saved places" title="Saved places" aria-haspopup="dialog" data-i18n-aria="top.places" data-i18n-title="top.places">
+        <span id="brand-logo"></span><span class="brand-name" data-i18n="brand.name">Weather</span><span class="brand-chev" id="brand-chev" aria-hidden="true"></span>
       </button>
       <div class="actions">
-        <button class="ibtn" id="fav-toggle" type="button" aria-label="Saved places" title="Saved places" data-i18n-aria="top.places" data-i18n-title="top.places"></button>
+        <button class="ibtn" id="fav-toggle" type="button" aria-label="Save current place" title="Save current place" data-i18n-aria="sidebar.save" data-i18n-title="sidebar.save"></button>
         <button class="ibtn" id="refresh-button" type="button" aria-label="Refresh forecast" title="Refresh forecast" data-i18n-aria="top.refresh" data-i18n-title="top.refresh"></button>
         <button class="ibtn" id="share-button" type="button" aria-label="Share weather poster" title="Share weather poster" data-i18n-aria="top.share" data-i18n-title="top.share"></button>
         <button class="ibtn" id="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme" data-i18n-aria="top.theme" data-i18n-title="top.theme"></button>
@@ -103,6 +103,7 @@
             <div class="seg lang-seg" role="group" aria-label="Language" data-i18n-aria="lang.label">
               <button type="button" data-setlang="en" data-i18n="lang.en">English</button>
               <button type="button" data-setlang="zh" data-i18n="lang.zh">简体中文</button>
+              <button type="button" data-setlang="tw" data-i18n="lang.tw">繁體中文</button>
             </div>
           </div>
         </div>
@@ -132,6 +133,7 @@
           <div class="seg lang-seg" role="group" aria-label="Language">
             <button type="button" data-setlang="en" data-i18n="lang.en">English</button>
             <button type="button" data-setlang="zh" data-i18n="lang.zh">简体中文</button>
+            <button type="button" data-setlang="tw" data-i18n="lang.tw">繁體中文</button>
           </div>
         </div>
 

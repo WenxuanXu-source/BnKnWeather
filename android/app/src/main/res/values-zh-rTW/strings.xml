@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">天氣</string>
+    <string name="locate_desc">使用目前位置</string>
+    <string name="refresh_desc">重新整理預報</string>
+    <string name="theme_desc">切換深淺主題</string>
+    <string name="external_desc">在瀏覽器中開啟</string>
+    <string name="offline_title">無法連接網路</string>
+    <string name="offline_body">即時預報與離線天氣殼層均未能載入。請檢查網路連線後重試。</string>
+    <string name="retry">重試</string>
+    <string name="favorites_title">收藏地點</string>
+    <string name="favorites_save">＋ 收藏此地點</string>
+    <string name="favorites_empty">尚未收藏地點。\n搜尋或定位一個城市，然後點上方「＋ 收藏此地點」。</string>
+    <string name="favorites_saved">已加入收藏地點</string>
+    <string name="favorites_exists">此地點已在列表中</string>
+    <string name="favorites_removed">已從收藏地點移除</string>
+    <string name="favorites_unavailable">目前位置尚不可用，請稍後再試。</string>
+    <string name="favorites_switch_to">切換到</string>
+    <string name="favorites_current">  · 目前</string>
+    <string name="close">關閉</string>
+
+    <string name="widget_name">天氣綜合</string>
+    <string name="widget_description">在桌面顯示綜合氣溫、模式區間與未來四天預報。</string>
+    <string name="widget_next_days">未來 4 天</string>
+    <string name="widget_refresh">重新整理小工具</string>
+    <string name="widget_placeholder_city">天氣</string>
+    <string name="widget_placeholder_region">正在讀取地點…</string>
+    <string name="widget_placeholder_cond">正在讀取各家模式…</string>
+    <string name="widget_placeholder_sub">國際機構綜合預報</string>
+    <string name="widget_placeholder_hilo">— / —</string>
+    <string name="widget_placeholder_updated">更新於 —</string>
+    <string name="widget_offline">離線 · 顯示上次綜合</string>
+    <string name="widget_no_location">打開 App 選擇地點</string>
+    <string name="widget_pin_unsupported">目前桌面不支援從應用內加入小工具。請長按主畫面，選擇「小工具」，再挑選「天氣」。</string>
+    <string name="widget_pin_requested">請在主畫面上確認小工具。</string>
+</resources>

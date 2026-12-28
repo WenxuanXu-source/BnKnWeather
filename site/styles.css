@@ -85,9 +85,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 
 /* Top bar */
 .topbar { height: 52px; flex: none; display: flex; align-items: center; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line); background: var(--bg); }
-.brand { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; background: none; border: 0; color: var(--text); text-align: left; }
+.brand { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; background: none; border: 0; color: var(--text); text-align: left; border-radius: 12px; }
 .brand svg { display: block; flex: none; }
 .brand-name { font-size: 23px; letter-spacing: .3px; font-weight: 600; }
+/* v1.4: the brand icon opens the saved-places sidebar — give it a drawer affordance. */
+.brand-chev { display: flex; align-items: center; color: var(--muted); margin-left: -3px; transition: color .15s ease, transform .15s ease; }
+.brand-chev svg { width: 15px; height: 15px; }
+.brand:hover .brand-chev, .brand:focus-visible .brand-chev { color: var(--purple); transform: translateY(1px); }
+.brand:hover #brand-logo svg { filter: drop-shadow(0 0 6px rgba(154, 107, 255, .55)); }
+.brand:active #brand-logo svg { transform: scale(.93); }
+.brand:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
 .actions { display: flex; align-items: center; gap: 3px; }
 .ibtn { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--lav); background: var(--ibtn-bg); border: 0; flex: none; }
 .ibtn svg { width: 19px; height: 19px; }
@@ -440,7 +447,7 @@ html.weather-native body { background: var(--bg); }
   .s-summary { min-height: 31px; font-size: 11px; }
 }
 
-/* ================= v1.3: Simplified Chinese typography ================= */
+/* ================= v1.4: Chinese typography (Simplified + Traditional) ================= */
 /* KaiTi for large display text, SongTi for body/small text (serif requirement). */
 @font-face {
   font-family: "WxKai";
@@ -457,55 +464,55 @@ html.weather-native body { background: var(--bg); }
   font-display: swap;
 }
 :root { --kai: var(--serif); }
-html[data-lang="zh"] {
+html:is([data-lang="zh"], [data-lang="tw"]) {
   /* Latin serif faces first: Western letters and digits stay serif in zh mode,
      while CJK glyphs fall through to the song/kai webfonts. */
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "WxSong", "Songti SC", STSong, SimSun, "Noto Serif CJK SC", "Noto Serif CJK TC", serif;
   --kai: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "WxKai", "Kaiti SC", STKaiti, KaiTi, "WxSong", "Noto Serif CJK SC", serif;
 }
-html[data-lang="zh"] .brand-name,
-html[data-lang="zh"] .city-name,
-html[data-lang="zh"] .big-temp,
-html[data-lang="zh"] .cond-row b,
-html[data-lang="zh"] .mval,
-html[data-lang="zh"] .conf-row strong,
-html[data-lang="zh"] .dd-hl,
-html[data-lang="zh"] .dd-desc,
-html[data-lang="zh"] .dd-title,
-html[data-lang="zh"] .fs strong,
-html[data-lang="zh"] .ds-mid b,
-html[data-lang="zh"] .hcell b,
-html[data-lang="zh"] .fit-head b,
-html[data-lang="zh"] .sheet-head,
-html[data-lang="zh"] .sidebar-head,
-html[data-lang="zh"] #loading-text,
-html[data-lang="zh"] .method-body h3,
-html[data-lang="zh"] .sb-txt b,
-html[data-lang="zh"] .sb-temp { font-family: var(--kai); }
+html:is([data-lang="zh"], [data-lang="tw"]) .brand-name,
+html:is([data-lang="zh"], [data-lang="tw"]) .city-name,
+html:is([data-lang="zh"], [data-lang="tw"]) .big-temp,
+html:is([data-lang="zh"], [data-lang="tw"]) .cond-row b,
+html:is([data-lang="zh"], [data-lang="tw"]) .mval,
+html:is([data-lang="zh"], [data-lang="tw"]) .conf-row strong,
+html:is([data-lang="zh"], [data-lang="tw"]) .dd-hl,
+html:is([data-lang="zh"], [data-lang="tw"]) .dd-desc,
+html:is([data-lang="zh"], [data-lang="tw"]) .dd-title,
+html:is([data-lang="zh"], [data-lang="tw"]) .fs strong,
+html:is([data-lang="zh"], [data-lang="tw"]) .ds-mid b,
+html:is([data-lang="zh"], [data-lang="tw"]) .hcell b,
+html:is([data-lang="zh"], [data-lang="tw"]) .fit-head b,
+html:is([data-lang="zh"], [data-lang="tw"]) .sheet-head,
+html:is([data-lang="zh"], [data-lang="tw"]) .sidebar-head,
+html:is([data-lang="zh"], [data-lang="tw"]) #loading-text,
+html:is([data-lang="zh"], [data-lang="tw"]) .method-body h3,
+html:is([data-lang="zh"], [data-lang="tw"]) .sb-txt b,
+html:is([data-lang="zh"], [data-lang="tw"]) .sb-temp { font-family: var(--kai); }
 /* KaiTi reads best upright; drop the synthetic italic slant on zh headlines. */
-html[data-lang="zh"] .cond-row b,
-html[data-lang="zh"] .cond-row span,
-html[data-lang="zh"] .dd-desc,
-html[data-lang="zh"] .dd-tag,
-html[data-lang="zh"] .conf-row em,
-html[data-lang="zh"] .mode-tag,
-html[data-lang="zh"] .method-body h3,
-html[data-lang="zh"] .eyebrow,
-html[data-lang="zh"] .hero-sub,
-html[data-lang="zh"] .next-sum,
-html[data-lang="zh"] .conf-note,
-html[data-lang="zh"] .fit-note,
-html[data-lang="zh"] .fs small,
-html[data-lang="zh"] .ds-mid span,
-html[data-lang="zh"] .ss-conf,
-html[data-lang="zh"] .s-head,
-html[data-lang="zh"] .grid-caption span:last-child,
-html[data-lang="zh"] .mval small,
-html[data-lang="zh"] .d-conf small,
-html[data-lang="zh"] .sheet-foot,
-html[data-lang="zh"] #loading-detail { font-style: normal; }
-html[data-lang="zh"] .now-kicker { letter-spacing: 2px; }
-html[data-lang="zh"] .city-name { letter-spacing: 1px; }
+html:is([data-lang="zh"], [data-lang="tw"]) .cond-row b,
+html:is([data-lang="zh"], [data-lang="tw"]) .cond-row span,
+html:is([data-lang="zh"], [data-lang="tw"]) .dd-desc,
+html:is([data-lang="zh"], [data-lang="tw"]) .dd-tag,
+html:is([data-lang="zh"], [data-lang="tw"]) .conf-row em,
+html:is([data-lang="zh"], [data-lang="tw"]) .mode-tag,
+html:is([data-lang="zh"], [data-lang="tw"]) .method-body h3,
+html:is([data-lang="zh"], [data-lang="tw"]) .eyebrow,
+html:is([data-lang="zh"], [data-lang="tw"]) .hero-sub,
+html:is([data-lang="zh"], [data-lang="tw"]) .next-sum,
+html:is([data-lang="zh"], [data-lang="tw"]) .conf-note,
+html:is([data-lang="zh"], [data-lang="tw"]) .fit-note,
+html:is([data-lang="zh"], [data-lang="tw"]) .fs small,
+html:is([data-lang="zh"], [data-lang="tw"]) .ds-mid span,
+html:is([data-lang="zh"], [data-lang="tw"]) .ss-conf,
+html:is([data-lang="zh"], [data-lang="tw"]) .s-head,
+html:is([data-lang="zh"], [data-lang="tw"]) .grid-caption span:last-child,
+html:is([data-lang="zh"], [data-lang="tw"]) .mval small,
+html:is([data-lang="zh"], [data-lang="tw"]) .d-conf small,
+html:is([data-lang="zh"], [data-lang="tw"]) .sheet-foot,
+html:is([data-lang="zh"], [data-lang="tw"]) #loading-detail { font-style: normal; }
+html:is([data-lang="zh"], [data-lang="tw"]) .now-kicker { letter-spacing: 2px; }
+html:is([data-lang="zh"], [data-lang="tw"]) .city-name { letter-spacing: 1px; }
 
 /* ================= v1.3: saved-places sidebar ================= */
 .sidebar-backdrop { position: absolute; inset: 0; z-index: 60; background: rgba(4, 4, 8, .55); backdrop-filter: blur(2px); }
@@ -541,9 +548,10 @@ html[data-lang="zh"] .city-name { letter-spacing: 1px; }
 .sidebar-foot { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .lang-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .lang-label { font-size: 12px; color: var(--muted); flex: none; }
-.lang-seg { width: 176px; flex: none; }
+/* Three languages (EN / 简 / 繁) share the row; the seg flexes so narrow drawers still fit. */
+.lang-seg { flex: 1; min-width: 168px; }
 .lang-seg button { font-size: 12px; padding: 6px 0; }
-.lang-card .lang-seg { width: 100%; margin-top: 6px; }
+.lang-card .lang-seg { width: 100%; margin-top: 6px; flex: none; }
 
 /* Scrollbars drawn in the app's own palette (sidebar, sheets, search results). */
 .sidebar-list, .sheet, .search-results { scrollbar-width: thin; scrollbar-color: var(--track-bg) var(--card2); }

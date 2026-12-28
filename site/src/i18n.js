@@ -1,38 +1,45 @@
-// v1.3 bilingual layer: English + Simplified Chinese.
-// Chinese typography: large display text uses KaiTi (WxKai), body/small text uses SongTi (WxSong).
+// v1.4 trilingual layer: English + Simplified Chinese + Traditional Chinese.
+// Chinese typography (both variants): large display text uses KaiTi (WxKai), body/small
+// text uses SongTi (WxSong); Western letters and digits stay serif in Chinese modes.
 // Pure chart/snapshot helpers in core.js / ensemble.js stay English; this module localises
 // their output strings at render time so unit tests and the widget contract remain stable.
 
 const LANG_KEY = 'wx-lang';
+const LANGS = ['en', 'zh', 'tw'];
 
 let current = 'en';
 try {
   const saved = globalThis.localStorage?.getItem(LANG_KEY);
-  if (saved === 'zh' || saved === 'en') current = saved;
+  if (LANGS.includes(saved)) current = saved;
 } catch { /* default en */ }
 
 export function getLang() { return current; }
-export function isZh() { return current === 'zh'; }
+export function isZh() { return current === 'zh' || current === 'tw'; }
+export function isHant() { return current === 'tw'; }
+
+function langAttrs(root) {
+  root.lang = current === 'zh' ? 'zh-Hans' : current === 'tw' ? 'zh-Hant' : 'en';
+  root.dataset.lang = current;
+}
+
+function applyToDocument() {
+  if (typeof document !== 'undefined' && document.documentElement) langAttrs(document.documentElement);
+}
 
 export function setLang(lang) {
-  current = lang === 'zh' ? 'zh' : 'en';
+  current = LANGS.includes(lang) ? lang : 'en';
   try { globalThis.localStorage?.setItem(LANG_KEY, current); } catch { /* optional */ }
-  const root = document.documentElement;
-  root.lang = current === 'zh' ? 'zh-Hans' : 'en';
-  root.dataset.lang = current;
+  applyToDocument();
   return current;
 }
 
 // Apply persisted language to <html> as early as possible (called from app boot).
 export function applyLangAttr() {
-  const root = document.documentElement;
-  root.lang = current === 'zh' ? 'zh-Hans' : 'en';
-  root.dataset.lang = current;
+  applyToDocument();
 }
 
 const EN = {
   'brand.name': 'Weather',
-  'brand.home': 'Wenxuan Xu Weather home',
   'nav.now': 'Now', 'nav.hourly': 'Hourly', 'nav.forecast': 'Forecast', 'nav.ensemble': 'Ensemble', 'nav.models': 'Models',
   'top.places': 'Saved places', 'top.refresh': 'Refresh forecast', 'top.theme': 'Switch colour theme',
   'top.share': 'Share weather poster', 'top.widget': 'Home-screen widget',
@@ -63,7 +70,7 @@ const EN = {
   'method.h4': 'Providers', 'method.small': 'Data from Open-Meteo, MET Norway, US NWS, Hong Kong Observatory and Environment Canada where applicable. Place search by Open-Meteo; reverse geocoding by BigDataCloud.',
   'method.horizon': '{cc} · {d}d horizon',
   'sheet.foot': 'Wenxuan Xu Weather · weather.wenxuanxu.uk',
-  'lang.label': 'Language', 'lang.en': 'English', 'lang.zh': '简体中文',
+  'lang.label': 'Language', 'lang.en': 'English', 'lang.zh': '简体中文', 'lang.tw': '繁體中文',
   'loading.finding': 'Finding your location…', 'loading.permission': 'Your browser will ask for permission',
   'loading.reading': 'Reading the weather…', 'loading.consulting': 'Consulting international weather agencies',
   'loading.for': 'Forecast for {name}', 'loading.comparing': 'Comparing independent weather agencies',
@@ -129,7 +136,6 @@ const EN = {
   'share.failed': 'Could not render the poster. Please try again.', 'share.noData': 'Weather data is not ready yet.',
   'share.shared': 'Poster shared', 'share.cancelled': '',
   'poster.brand': 'WENXUAN XU WEATHER', 'poster.site': 'weather.wenxuanxu.uk',
-  'poster.tagline': 'Many forecasts. One clearer view.',
   'poster.todayTitle': 'TODAY’S WEATHER', 'poster.forecastTitle': 'MULTI-MODEL FORECAST',
   'poster.feels': 'Feels like {t}', 'poster.todayRange': 'Today {lo} / {hi}',
   'poster.hourlyTitle': 'NEXT 24 HOURS · TEMPERATURE', 'poster.consensusTitle': 'CONSENSUS · NEXT {n} DAYS',
@@ -142,7 +148,6 @@ const EN = {
 
 const ZH = {
   'brand.name': '天气',
-  'brand.home': '天气首页',
   'nav.now': '现在', 'nav.hourly': '小时', 'nav.forecast': '预报', 'nav.ensemble': '综合', 'nav.models': '各家',
   'top.places': '收藏地点', 'top.refresh': '刷新预报', 'top.theme': '切换配色主题',
   'top.share': '分享天气海报', 'top.widget': '桌面小组件',
@@ -173,7 +178,7 @@ const ZH = {
   'method.h4': '数据机构', 'method.small': '数据来自 Open-Meteo、挪威气象局、美国 NWS、香港天文台与加拿大环境部（视适用情况）。地点搜索由 Open-Meteo 提供；反向地理编码由 BigDataCloud 提供。',
   'method.horizon': '{cc} · {d} 天预报',
   'sheet.foot': '天气 · weather.wenxuanxu.uk',
-  'lang.label': '语言', 'lang.en': 'English', 'lang.zh': '简体中文',
+  'lang.label': '语言', 'lang.en': 'English', 'lang.zh': '简体中文', 'lang.tw': '繁體中文',
   'loading.finding': '正在定位…', 'loading.permission': '浏览器将请求定位权限',
   'loading.reading': '正在读取天气…', 'loading.consulting': '正在咨询国际气象机构',
   'loading.for': '{name} 的预报', 'loading.comparing': '正在比对独立气象机构',
@@ -239,7 +244,6 @@ const ZH = {
   'share.failed': '海报生成失败，请重试。', 'share.noData': '天气数据尚未就绪。',
   'share.shared': '海报已分享', 'share.cancelled': '',
   'poster.brand': '天气', 'poster.site': 'weather.wenxuanxu.uk',
-  'poster.tagline': '多家预报，一个更清晰的视角。',
   'poster.todayTitle': '当日天气', 'poster.forecastTitle': '多家模式预报',
   'poster.feels': '体感 {t}', 'poster.todayRange': '今日 {lo} / {hi}',
   'poster.hourlyTitle': '未来 24 小时 · 气温', 'poster.consensusTitle': '综合 · 未来 {n} 天',
@@ -250,7 +254,115 @@ const ZH = {
   'refresh.done': '已从所有可用来源更新天气。'
 };
 
-const DICT = { en: EN, zh: ZH };
+const TW = {
+  'brand.name': '天氣',
+  'nav.now': '現在', 'nav.hourly': '小時', 'nav.forecast': '預報', 'nav.ensemble': '綜合', 'nav.models': '各家',
+  'top.places': '收藏地點', 'top.refresh': '刷新預報', 'top.theme': '切換配色主題',
+  'top.share': '分享天氣海報', 'top.widget': '桌面小組件',
+  'theme.toLight': '切換到淺色主題', 'theme.toDark': '切換到深色主題',
+  'loc.change': '更換地點', 'loc.locate': '定位', 'loc.locateTitle': '使用我的目前位置',
+  'loc.unit': '溫度單位', 'nav.sections': '視圖導覽',
+  'share.kindLabel': '海報類型', 'share.previewAria': '天氣海報預覽',
+  'loc.meta': '本地天氣', 'loc.selected': '所選地點',
+  'loc.local': '當地 {time}', 'loc.updated': '更新於 {time}', 'loc.cached': '（快取）', 'loc.refreshing': '刷新中…',
+  'sheet.title': '地點與設定', 'sheet.close': '關閉',
+  'search.placeholder': '搜尋任意城市或地點…', 'search.label': '搜尋任意城市或地點', 'search.submit': '搜尋',
+  'search.searching': '正在全球搜尋…', 'search.none': '沒有匹配的地點，請換個拼寫試試。',
+  'search.unavailable': '地點搜尋暫不可用，請稍後再試。', 'search.unavailableShort': '地點搜尋暫不可用。',
+  'search.noMatch': '沒有與「{q}」匹配的地點。',
+  'sheet.locate': '使用我的位置', 'sheet.favorites': '收藏地點',
+  'widget.title': '桌面小組件', 'widget.pin': '添加到主螢幕',
+  'widget.help': '在 Android 主螢幕直接查看綜合氣溫、各家模式區間與未來 4 天預報。每 30 分鐘更新，並跟隨此處選擇的地點與單位。',
+  'widget.helpWeb': '小組件是天氣 Android App 的功能。請先從 weather.wenxuanxu.uk/app/ 安裝，再點「添加到主螢幕」；或長按主螢幕 → 小組件 → 天氣。小組件會跟隨你在 App 中選擇的地點與單位。',
+  'widget.confirm': '請在主螢幕確認添加小組件', 'widget.openApp': '請在天氣 Android App 中打開本頁以添加小組件',
+  'method.open': '來源與方法', 'method.title': '來源與方法',
+  'method.h3': '透明設計',
+  'method.p1': '每一家機構都保持可見。金色綜合線對氣溫採用「模式家族加權中位數」、對天氣狀況採用加權投票，因此同一建模系統的多個版本不會壓過獨立機構的聲音。',
+  'method.p2': '「置信度」綜合了氣溫離散度、天氣狀況共識、來源覆蓋與提前期；它是參考指引，並非經過校準的「正確機率」。僅一家獨立模式家族時上限 60%，兩家時上限 80%。',
+  'method.p3': '初始權重是保守的編輯先驗，並非聲稱的準確率分數。',
+  'method.p3verified': '本地檔案驗證已啟用：{n} 個匹配的預報日。權重將實測表現與保守先驗混合。',
+  'method.p3idle': '初始權重是保守的編輯先驗，並非聲稱的準確率分數。15 天內再次訪問即可開始本地驗證。',
+  'method.p4': '綜合圖逐日繪製每個全球模式自己的預報，不做平滑失真，並把各家溪流匯入金色綜合線。點按圖下方的模式標籤可單獨查看某一家。',
+  'method.h4': '數據機構', 'method.small': '數據來自 Open-Meteo、挪威氣象局、美國 NWS、香港天文台與加拿大環境部（視適用情況）。地點搜尋由 Open-Meteo 提供；反向地理編碼由 BigDataCloud 提供。',
+  'method.horizon': '{cc} · {d} 天預報',
+  'sheet.foot': '天氣 · weather.wenxuanxu.uk',
+  'lang.label': '語言', 'lang.en': 'English', 'lang.zh': '简体中文', 'lang.tw': '繁體中文',
+  'loading.finding': '正在定位…', 'loading.permission': '瀏覽器將請求定位權限',
+  'loading.reading': '正在讀取天氣…', 'loading.consulting': '正在諮詢國際氣象機構',
+  'loading.for': '{name} 的預報', 'loading.comparing': '正在比對獨立氣象機構',
+  'loading.failed': '暫時無法獲取天氣。', 'loading.wrong': '出了點問題。', 'loading.retry': '重試',
+  'loading.your': '你的位置',
+  'notice.noLocation': '無法定位。點按城市名即可搜尋你的地點。',
+  'noscript': '需要啟用 JavaScript 才能獲取即時天氣預報。',
+  'now.kicker': '當前', 'now.live': '{n} 家即時來源', 'now.liveOne': '{n} 家即時來源', 'now.noLive': '暫無即時讀數',
+  'now.overnight': '夜間', 'now.daytime': '白天', 'now.families': '{n} 個模式家族', 'now.familyOne': '{n} 個模式家族',
+  'now.feels': '體感', 'now.today': '今日', 'now.unavailable': '暫不可用', 'now.dailyBelow': '下方為每日綜合',
+  'now.noObs': '各家來源未返回當前觀測。',
+  'metric.wind': '風速', 'metric.humidity': '濕度', 'metric.rain': '降水', 'metric.visibility': '能見度',
+  'metric.sunrise': '日出', 'metric.sunset': '日落', 'metric.local': '當地',
+  'now.agreement': '來源一致性', 'now.sources': '{n} 家來源', 'now.delta': '溫差 {d}°',
+  'now.highEst': '今日最高溫估計', 'now.median': '中位 {t}',
+  'now.next12': '未來 12 小時', 'now.maxRain': '最大降水機率 {p}%', 'now.maxRainNone': '最大降水機率 —',
+  'now.noHourly': '逐小時詳情暫不可用。',
+  'now.summary': '最低約 <b class="gold-t">{low}</b>（{lowH}:00 前後），最高 <b class="lav-t">{high}</b>（{highH}:00 前後）。{tail}',
+  'now.wet': '可能有雨或雪——機率最高 {p}%。', 'now.dry': '無明顯降水跡象。',
+  'now.now': '現在',
+  'hourly.next24': '未來 24 小時', 'hourly.today': '今天', 'hourly.sourceLabel': '逐小時來源模式',
+  'hourly.temp': '氣溫', 'hourly.rainChance': '降水機率',
+  'hourly.caption': '24 小時一覽 · 氣溫與降水', 'hourly.tap': '點按小時可標記',
+  'hourly.nextDay': '淡紫色小時 = 次日', 'hourly.localTime': '今天（當地時間）',
+  'hourly.noData': '逐小時數據暫不可用。', 'hourly.noSource': '該來源暫無逐小時數據。',
+  'hourly.hl': '最高 {hi} · 最低 {lo}', 'hourly.aria': '來自 {src} 的逐小時預報',
+  'fc.days1': '第 1–8 天', 'fc.days2': '第 9–16 天', 'fc.consensus': '綜合', 'fc.conf': '置信',
+  'fc.confidence': '置信度 {p}%', 'fc.range80': '80% 區間 {a}–{b}',
+  'fc.rainChance': '降水機率', 'fc.heavyRain': '強降水', 'fc.snow': '雪 / 雨夾雪',
+  'fc.spread': '離散 {d}° 區間', 'fc.coverage': '覆蓋 {p}%', 'fc.families': '{n} 個家族',
+  'fc.noDay': '該日暫無預報', 'fc.rain': '降水 {p}%',
+  'fc.selected': '已選第 {n} 天——綜合與各家視圖隨之聯動',
+  'ens.high': '每日最高', 'ens.low': '每日最低', 'ens.rangeLabel': '綜合圖範圍', 'ens.nextDays': '未來 {n} 天',
+  'ens.consensus': '綜合', 'ens.models': '{n} 家模式', 'ens.band': '最小–最大', 'ens.all': '全部模式',
+  'ens.noConsensus': '該日暫無綜合', 'ens.consHigh': '綜合最高', 'ens.consLow': '綜合最低',
+  'ens.modelRange': '模式區間', 'ens.within': '±2° 以內',
+  'ens.fitNote': '各家溪流匯入金色綜合線。', 'ens.mean': ' {n} 家模式均值 {t}°。',
+  'ens.noModels': '該範圍暫無模式預報。',
+  'ens.tapDate': '點按日期查看擬合',
+  'ens.aria': '綜合擬合圖：{n} 家模式預報匯入加權綜合',
+  'models.forecast': '預報模式', 'models.live': '即時觀測',
+  'models.prev': '前一天', 'models.next': '後一天',
+  'models.agency': '機構', 'models.hl': '最高 / 最低', 'models.rain': '降水', 'models.weight': '權重',
+  'models.temp': '氣溫', 'models.hum': '濕度', 'models.wind': '風速',
+  'models.consensus': '綜合', 'models.highRange': '最高區間', 'models.conf': '置信 {p}%',
+  'models.dayOf': '第 {n} 天 / 共 16 天 · 點 ‹ › 切換',
+  'models.noLive': '當前暫無即時觀測。',
+  'models.consNow': '當前綜合', 'models.range': '區間', 'models.noCons': '暫無即時綜合',
+  'models.now': '現在 · {time}', 'models.unblended': '未混合的觀測，每家機構最新讀數',
+  'models.hourlyView': '{src} 逐小時視圖',
+  'fav.empty': '還沒有收藏地點。點按頂欄星標即可收藏當前地點。',
+  'fav.remove': '移除 {name}', 'fav.notReady': '地點尚未就緒。',
+  'fav.removed': '已從收藏移除 {name}', 'fav.saved': '已收藏 {name}',
+  'sidebar.title': '收藏地點', 'sidebar.save': '收藏當前地點', 'sidebar.unsave': '取消收藏當前地點',
+  'sidebar.empty': '還沒有收藏地點。收藏當前地點，或在下方搜尋新地點。',
+  'sidebar.current': '當前', 'sidebar.search': '搜尋新地點…', 'sidebar.removeAria': '移除 {name}',
+  'sidebar.saved': '已收藏 {name}', 'sidebar.removed': '已移除 {name}',
+  'share.title': '分享天氣海報', 'share.today': '當日天氣', 'share.forecast': '未來預報',
+  'share.todayDesc': '強調當前氣溫與天氣，附逐小時氣溫折線。',
+  'share.forecastDesc': '各家觀點與金色綜合線同圖呈現，下方羅列本站每日綜合。',
+  'share.share': '分享圖片', 'share.save': '儲存圖片', 'share.generating': '正在生成海報…',
+  'share.ready': '海報已就緒', 'share.saved': '海報已儲存到裝置', 'share.downloaded': '海報已下載',
+  'share.failed': '海報生成失敗，請重試。', 'share.noData': '天氣數據尚未就緒。',
+  'share.shared': '海報已分享', 'share.cancelled': '',
+  'poster.brand': '天氣', 'poster.site': 'weather.wenxuanxu.uk',
+  'poster.todayTitle': '當日天氣', 'poster.forecastTitle': '多家模式預報',
+  'poster.feels': '體感 {t}', 'poster.todayRange': '今日 {lo} / {hi}',
+  'poster.hourlyTitle': '未來 24 小時 · 氣溫', 'poster.consensusTitle': '綜合 · 未來 {n} 天',
+  'poster.dailyTitle': '每日綜合', 'poster.legendCons': '綜合', 'poster.legendModels': '{n} 家模式', 'poster.legendBand': '最小–最大',
+  'poster.confidence': '置信度 {p}%', 'poster.sources': '{n} 家來源 · {f} 個家族',
+  'poster.generated': '生成於 {time}', 'poster.rain': '降水 {p}%', 'poster.high': '最高', 'poster.low': '最低',
+  'poster.dailyHead': '本站綜合 · 逐日羅列', 'poster.now': '現在',
+  'refresh.done': '已從所有可用來源更新天氣。'
+};
+
+const DICT = { en: EN, zh: ZH, tw: TW };
 
 // Exposed for the unit-test key-parity check (not used by the app itself).
 export const STRINGS = DICT;
@@ -285,19 +397,40 @@ const DESC_ZH = {
   'Today': '今天', 'Now': '现在'
 };
 
+const DESC_TW = {
+  'Clear': '晴', 'Clear sky': '晴', 'Mainly clear': '大致晴', 'Mostly clear': '大致晴',
+  'Partly cloudy': '局部多雲', 'Overcast': '陰', 'Cloudy': '多雲', 'Fog': '霧', 'Foggy': '霧', 'Foggy periods': '間歇有霧',
+  'Rime fog': '霧淞', 'Light drizzle': '小毛毛雨', 'Drizzle': '毛毛雨', 'Heavy drizzle': '強毛毛雨',
+  'Light rain': '小雨', 'Rain': '雨', 'Rain at times': '間歇有雨', 'Heavy rain': '大雨',
+  'Freezing drizzle': '凍毛毛雨', 'Freezing rain': '凍雨', 'Heavy freezing rain': '強凍雨',
+  'Light snow': '小雪', 'Snow': '雪', 'Snow at times': '間歇有雪', 'Heavy snow': '大雪', 'Snow grains': '米雪',
+  'Light showers': '小陣雨', 'Showers': '陣雨', 'Rain showers': '陣雨', 'Heavy showers': '強陣雨',
+  'Snow showers': '陣雪', 'Heavy snow showers': '強陣雪',
+  'Thunderstorm': '雷暴', 'Thunderstorms': '雷暴', 'Thunderstorms possible': '可能有雷暴',
+  'Thunderstorm with hail': '雷暴伴冰雹', 'Severe thunderstorm': '強雷暴', 'Storm': '風暴',
+  'Sleet': '雨夾雪', 'Sleet or freezing rain': '雨夾雪或凍雨',
+  'Mixed': '混合天氣', 'Mixed conditions': '混合天氣', 'Conditions unavailable': '天氣狀況暫不可用',
+  'Weather conditions': '天氣狀況',
+  'Strong agreement': '高度一致', 'Good agreement': '較為一致', 'Mixed signals': '信號分歧', 'Low agreement': '一致性低',
+  'Wet day': '多雨日', 'Warming trend': '升溫趨勢', 'Cooling trend': '降溫趨勢', 'Wide model spread': '模式分歧大',
+  'Today': '今天', 'Now': '現在'
+};
+
 export function loc(text) {
   if (!isZh() || text == null) return text;
-  return DESC_ZH[String(text)] ?? String(text);
+  const table = isHant() ? DESC_TW : DESC_ZH;
+  return table[String(text)] ?? String(text);
 }
 
 const WK_SHORT_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const WK_SHORT_TW = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 const WK_FULL_ZH = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
 function utcDate(dateStr) { return new Date(`${String(dateStr).slice(0, 10)}T12:00:00Z`); }
 
 export function weekdayShort(dateStr) {
   const d = utcDate(dateStr).getUTCDay();
-  return isZh() ? WK_SHORT_ZH[d] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d];
+  return isZh() ? (isHant() ? WK_SHORT_TW : WK_SHORT_ZH)[d] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d];
 }
 export function weekdayLong(dateStr) {
   const d = utcDate(dateStr).getUTCDay();
@@ -311,7 +444,7 @@ export function monthDay(dateStr) {
 export function localTimeLabel(timeZone, date = new Date()) {
   try {
     if (isZh()) {
-      return new Intl.DateTimeFormat('zh-CN', {
+      return new Intl.DateTimeFormat(isHant() ? 'zh-TW' : 'zh-CN', {
         timeZone, month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
       }).format(date);
     }
@@ -328,10 +461,11 @@ export function clockLabel(timeZone, date = new Date()) {
 
 // Font stacks used by the canvas posters (must match styles.css @font-face names).
 export function posterFonts() {
-  // Latin serif first so Western text/digits on zh posters are serif too; CJK falls through.
+  // Latin serif first so Western text/digits on Chinese posters are serif too; CJK falls through.
+  // Traditional Chinese uses the same kai/song faces as Simplified (subset covers both).
   const latin = '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,';
   return isZh()
-    ? { display: latin + '"WxKai","Kaiti SC",STKaiti,KaiTi,"WxSong",serif', body: latin + '"WxSong","Songti SC",SimSun,"Noto Serif CJK SC",serif' }
+    ? { display: latin + '"WxKai","Kaiti SC",STKaiti,KaiTi,"WxSong",serif', body: latin + '"WxSong","Songti SC",SimSun,"Noto Serif CJK SC","Noto Serif CJK TC",serif' }
     : { display: '"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif', body: '"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif' };
 }
 
@@ -340,8 +474,8 @@ export async function ensurePosterFonts() {
   if (!isZh() || !document.fonts?.load) return;
   try {
     await Promise.all([
-      document.fonts.load('700 64px WxKai', '天气气温预报'),
-      document.fonts.load('400 28px WxSong', '天气气温预报综合各家观点')
+      document.fonts.load('700 64px WxKai', '天气气温预报天氣氣溫預報'),
+      document.fonts.load('400 28px WxSong', '天气气温预报综合各家观点天氣氣溫預報綜合各家觀點')
     ]);
   } catch { /* fall back to system CJK serif */ }
 }

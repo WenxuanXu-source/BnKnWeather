@@ -1,16 +1,16 @@
-// v1.3 share posters: re-laid-out, weather-emphasised canvas images (1080×1920).
+// v1.4 share posters: re-laid-out, weather-emphasised canvas images (1080×1920).
 // Two kinds:
 //   today    — big current temperature + condition, hourly temperature line chart;
 //   forecast — every model's daily-high curve + gold consensus (tributary fit look),
 //              with the site's daily consensus listed row by row underneath.
 // Posters always use the dark brand palette (#0a0a0c / #9a6bff / #e9c46a) so they
-// read as one coherent artifact in any feed, in English or Simplified Chinese.
+// read as one coherent artifact in any feed, in English, Simplified or Traditional Chinese.
 
 import { celsiusToDisplay, agreementLabel } from './core.js';
-import { monotonePath, polyPath, polyBand } from './ensemble.js?v=1.3.0';
+import { monotonePath, polyPath, polyBand } from './ensemble.js?v=1.4.0';
 // The ?v= suffix must match app.js exactly: a bare './i18n.js' would load a second
 // module instance with its own language state, leaving posters in the old language.
-import { t, loc, isZh, weekdayShort, monthDay, posterFonts, ensurePosterFonts, clockLabel } from './i18n.js?v=1.3.0';
+import { t, loc, isZh, weekdayShort, monthDay, posterFonts, ensurePosterFonts, clockLabel } from './i18n.js?v=1.4.0';
 
 const W = 1080, H = 1920, M = 64;
 const P = {
@@ -140,16 +140,15 @@ function drawLocation(ctx, data, fonts, y) {
   if (sub) ctx.fillText(sub, M, y + 46, W - 2 * M);
 }
 
-function drawFooter(ctx, data, fonts, taglineY) {
+// v1.4: the old gold tagline line ("Many forecasts…") was dropped at the owner's
+// request; the footer now closes with the site address and the generation stamp.
+function drawFooter(ctx, data, fonts, footerY) {
   ctx.textAlign = 'center';
-  setFont(ctx, 700, isZh() ? 40 : 34, 'display', fonts);
-  ctx.fillStyle = P.gold;
-  ctx.fillText(t('poster.tagline'), W / 2, taglineY);
   setFont(ctx, 400, 26, 'body', fonts);
   ctx.fillStyle = P.faint;
-  ctx.fillText(t('poster.site'), W / 2, taglineY + 46);
+  ctx.fillText(t('poster.site'), W / 2, footerY);
   const stamp = `${t('poster.generated', { time: clockLabel(data.location?.timeZone) })} · ${data.unit === 'F' ? '°F' : '°C'}`;
-  ctx.fillText(stamp, W / 2, taglineY + 86);
+  ctx.fillText(stamp, W / 2, footerY + 44);
   ctx.textAlign = 'left';
 }
 
@@ -310,7 +309,7 @@ async function drawToday(ctx, data, fonts) {
     ctx.fillText(t('poster.sources', { n: today.sourceCount, f: today.familyCount }), W - M - 30, 1686);
     ctx.textAlign = 'left';
   }
-  drawFooter(ctx, data, fonts, 1800);
+  drawFooter(ctx, data, fonts, 1816);
 }
 
 function measure(ctx, text, weight, size, kind, fonts) {
@@ -484,7 +483,7 @@ async function drawForecast(ctx, data, fonts) {
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   });
 
-  drawFooter(ctx, data, fonts, 1800);
+  drawFooter(ctx, data, fonts, 1816);
 }
 
 /* ---------------- public API ---------------- */
